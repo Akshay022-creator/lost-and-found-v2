@@ -1,7 +1,7 @@
 import type { Item, ItemInput, ItemList, ItemQuery, ItemStatus } from '@lf/shared';
 import { getDb } from '@lf/db';
 import type { SessionUser } from '../../lib/jwt.js';
-import { assertTransition } from '../../lib/status-machine.js';
+import { canTransition } from '../../lib/status-machine.js';
 import { writeAudit } from '../../lib/audit.js';
 import { fail } from '../../middleware/errors.js';
 import {
@@ -41,7 +41,12 @@ export async function changeStatus(
   const isOwner = row.reportedBy === user.id;
   if (!isOwner && user.role !== 'admin') throw fail.forbidden();
 
-  assertTransition(row.status as ItemStatus, next);
+  const from = row.status as ItemStatus;
+  if (!canTransition(from, next)) {
+    // A client asking for an impossible transition is a 400, not a server fault.
+    throw fail.validation({ status: [`An item cannot move from ${from} to ${next}`] });
+  }
+
   const updated = await setItemStatus(id, next);
   if (!updated) throw fail.notFound('That item no longer exists');
 

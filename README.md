@@ -63,6 +63,22 @@ UPDATE users SET role = 'admin' WHERE email = 'you@campus.edu';
 | `npm test` | Vitest — status machine, hashing, schemas |
 | `npm run build` | Production build of shared, db and web |
 | `npm run db:migrate` | Applies pending SQL migrations |
+| `npm run verify:e2e` | Full stack against a real Postgres (see below) |
+
+### End-to-end check
+
+`npm run verify:e2e` boots a real Postgres 16 (binaries from the
+`@embedded-postgres/linux-x64` npm package), applies the actual migrations,
+loads the actual API and walks the whole journey: register, post, search, claim,
+approve, handover, admin, export. 32 assertions.
+
+```bash
+npm i -D @embedded-postgres/linux-x64   # ~30 MB, only needed for this script
+npm run verify:e2e
+```
+
+It caught a real bug on first run: an illegal status transition returned 500
+instead of 400, because a domain error was escaping as an unhandled exception.
 
 ---
 
