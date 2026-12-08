@@ -1,0 +1,125 @@
+# Campus Lost & Found
+
+Report lost items, claim found ones, verify ownership, and record the handover.
+One TypeScript API, one web client, one Android app, one Postgres database.
+
+**Stack:** Neon Postgres · Hono on Vercel (TypeScript) · Vanilla TypeScript + Vite · Expo React Native · Vercel Blob
+
+---
+
+## Repository layout
+
+```
+apps/
+  api/        Hono API — one module per domain (route → service → repo)
+  web/        Vanilla TypeScript client, no framework
+  android/    Expo app (separate install, see its README)
+packages/
+  shared/     zod schemas + types used by ALL clients and the server
+  db/         Drizzle schema, connection pool, migrations
+api/          Vercel function entry point
+docs/         API reference, decision log
+```
+
+`packages/shared` is the contract. A field change there breaks compilation in the
+API, the web client and the Android app at once, instead of failing in production.
+
+---
+
+## Local setup
+
+```bash
+npm install
+cp .env.example .env          # fill DATABASE_URL and JWT_SECRET
+
+# generate a secret
+openssl rand -base64 32
+
+npm run db:migrate            # creates tables, indexes, pg_trgm
+npm run dev:api               # API on :3000
+npm run dev:web               # web on :5173 (proxies /api to :3000)
+```
+
+Open http://localhost:5173.
+
+### First admin
+
+There is no seeded admin — seeding a known password into a real database is how
+projects get owned. Register normally, then promote yourself once:
+
+```sql
+UPDATE users SET role = 'admin' WHERE email = 'you@campus.edu';
+```
+
+---
+
+## Scripts
+
+| Command | Does |
+|---|---|
+| `npm run dev:api` | API with watch reload |
+| `npm run dev:web` | Vite dev server |
+| `npm run typecheck` | Builds shared + db, then typechecks API and web |
+| `npm test` | Vitest — status machine, hashing, schemas |
+| `npm run build` | Production build of shared, db and web |
+| `npm run db:migrate` | Applies pending SQL migrations |
+
+---
+
+## Deploying
+
+One Vercel project serves both the static client and the API from the same
+origin, so sessions are httpOnly cookies with no CORS involved.
+
+1. Push this repo to GitHub.
+2. Import it into Vercel (framework preset: **Vite**, root directory: repo root).
+3. Add environment variables:
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | Neon **pooled** connection string |
+| `JWT_SECRET` | `openssl rand -base64 32` |
+| `BLOB_READ_WRITE_TOKEN` | from a Vercel Blob store |
+| `APP_ORIGIN` | your production URL |
+
+4. Set the function region to the one nearest your Neon project (`sin1` if your
+   database is in `ap-southeast-1`), or every query pays cross-region latency.
+5. Run migrations once against the production database: `npm run db:migrate`
+   locally with the production `DATABASE_URL`, or let the GitHub Action do it.
+
+---
+
+## Security notes
+
+- Passwords: bcrypt, cost 10. Sessions: JWT in an httpOnly cookie (web) or a
+  bearer token in `expo-secure-store` (Android).
+- `JWT_SECRET` is required — the API refuses to boot without it. There is no
+  default fallback.
+- Login is rate limited to 5 failures per email per 15 minutes, tracked in the
+  database so it survives serverless cold starts.
+- Every write is validated by a zod schema shared with the client.
+- The web client builds DOM with `textContent` only; there is no `innerHTML`
+  path, so stored data cannot become markup.
+- Photos are compressed in the browser, which also strips EXIF and GPS.
+- One approved claim per item is enforced by a partial unique index, not by
+  application logic alone.
+
+---
+
+## Status
+
+| Area | State |
+|---|---|
+| Shared schemas, DB schema, migrations | done |
+| Auth (register, login, logout, rate limit) | done |
+| Items (CRUD, filters, pagination, typo-tolerant search) | done |
+| Claims (submit, competing claims, approve, reject) | done |
+| Photos (compress, Blob upload) | done, needs `BLOB_READ_WRITE_TOKEN` |
+| Handover slip | done, print view |
+| Admin dashboard, CSV export, audit log | done |
+| Android app | code complete, not yet built or installed |
+| Push notifications | registration stored; FCM delivery is a stub |
+| In-app notification bell (web UI) | API done, bell not built |
+| Saved searches, QR entry, i18n | planned — see the ideas doc |
+
+See `docs/DECISIONS.md` for where this build departs from the plan, and why.

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.local
+.env.*.local
+.vercel
+*.log
+.DS_Store
+apps/android/android/
+apps/android/ios/
+apps/android/.expo/

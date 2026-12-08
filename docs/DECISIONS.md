@@ -1,0 +1,107 @@
+# Decision log
+
+Where the implementation departs from `Lost_and_Found_v2_Plan.md`, and why.
+
+---
+
+### 1. `pg` instead of `@neondatabase/serverless`
+
+The plan specified Neon's serverless driver. The implementation uses
+`node-postgres` (`pg`) with Neon's **pooled** connection string instead.
+
+Reason: claim approval needs a real interactive transaction, and the Neon HTTP
+driver has no transaction support. The WebSocket driver does, but needs a
+WebSocket shim in Node and adds complexity for no benefit here. Vercel's Node
+runtime runs `pg` fine, and the same code works on Render or Fly if the host ever
+changes. The pool is created once at module scope with `max: 3`.
+
+Trade-off: slightly heavier cold start. Acceptable.
+
+### 2. One Vercel project, same origin
+
+The plan had the client and API as separate deployments. They ship as one
+project: `apps/web` builds to static output, `api/[...path].ts` is the catch-all
+function.
+
+Reason: same-origin removes CORS entirely, and httpOnly cookies work without
+`credentials: 'include'` juggling. It also means one URL to share on demo day.
+
+### 3. Migration SQL is authoritative, Drizzle is for typing
+
+`packages/db/migrations/*.sql` holds every constraint, index and CHECK. The
+Drizzle schema declares columns and foreign keys for typed queries only.
+
+Reason: Drizzle's typed API for partial unique indexes and CHECK constraints
+varies between versions; hand-written SQL is unambiguous and reviewable. The
+migration runner (`src/migrate.ts`) is idempotent and records applied files in a
+`_migrations` table.
+
+Do not run `drizzle-kit generate` against this schema without diffing — it does
+not know about the constraints written in SQL.
+
+### 4. Dual auth: cookie for web, bearer for Android
+
+The plan said httpOnly cookies, then Android arrived. The API now accepts either:
+
+- `lf_session` httpOnly cookie (browser)
+- `Authorization: Bearer <jwt>` (Android, stored in `expo-secure-store`)
+
+Same token, same signing, same expiry. The route handler does not know which
+client called it — that was the point of keeping the API client-agnostic.
+
+### 5. Rate limiting in the database
+
+Vercel functions are stateless, so an in-memory counter resets on every cold
+start and is useless. Failed logins are written to `login_attempts` and counted
+per email over a 15-minute window. No Redis, no extra service, no cost.
+
+### 6. Push notifications are a deliberate stub
+
+`POST /api/devices` stores FCM tokens and `notifyUser()` writes in-app rows and
+then stops at a log line.
+
+Reason: FCM HTTP v1 requires an OAuth2 access token from a service account, not
+just a server key. Wiring it before the Android app exists would be untested
+code pretending to work. When the app ships, this is the one function to fill in.
+
+### 7. `apps/android` is outside the npm workspaces
+
+Including it would pull the whole Expo/React Native toolchain into every root
+`npm install`, slowing CI and the web build for no benefit. It has its own
+`package.json` and install.
+
+Consequence: it imports `packages/shared` through a relative path (`src/shared.ts`)
+with `metro.config.js` watching the monorepo root. No workspace protocol.
+
+### 8. Photos never touch the database
+
+The v1 app stored base64 images in Postgres, which is what blew the storage
+budget. Images now go browser → Blob storage directly via a short-lived token
+from `POST /api/uploads/token`. Postgres stores only the URL.
+
+The token endpoint returns 503 with a clear message when
+`BLOB_READ_WRITE_TOKEN` is unset, so local development works without a Blob
+account — photos are simply unavailable.
+
+### 9. No seeded users
+
+v1 seeded `admin@campus.edu` / `admin123` into the database. This build seeds
+nothing. Register, then promote with one `UPDATE`. A known admin password in a
+real database is a vulnerability, not a demo feature.
+
+### 10. Search combines trigram similarity with ILIKE
+
+`pg_trgm` gives typo tolerance ("airpod" → "AirPods"), but the `%` operator only
+matches above a similarity threshold, so short or partial terms can miss. The
+query ORs in an `ILIKE` fallback. Cheap, and it covers both cases.
+
+---
+
+## Known gaps
+
+- The web notification bell is not built; the API for it is.
+- The Android report screen has no photo picker yet, and contact email is
+  hardcoded to a placeholder — it needs the signed-in user's email.
+- No integration tests against a real database. Unit tests cover the status
+  machine, password hashing and every shared schema.
+- `apps/android` has not been installed or compiled yet.

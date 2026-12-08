@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Campus Lost & Found",
+    "slug": "campus-lost-and-found",
+    "version": "2.0.0",
+    "orientation": "portrait",
+    "scheme": "lostandfound",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "android": {
+      "package": "edu.campus.lostandfound",
+      "permissions": ["CAMERA", "POST_NOTIFICATIONS"],
+      "adaptiveIcon": {
+        "backgroundColor": "#2f5bff"
+      }
+    },
+    "plugins": ["expo-notifications", "expo-secure-store"],
+    "extra": {
+      "apiUrl": "https://your-project.vercel.app",
+      "enablePush": false,
+      "eas": { "projectId": "REPLACE_WITH_EAS_PROJECT_ID" }
+    }
+  }
+}
