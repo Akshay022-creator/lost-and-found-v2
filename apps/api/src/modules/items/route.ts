@@ -2,17 +2,27 @@ import { Hono } from 'hono';
 import { itemInputSchema, itemQuerySchema, statusUpdateSchema } from '@lf/shared';
 import type { AppEnv } from '../../types.js';
 import { parse } from '../../middleware/errors.js';
-import { requireUser } from '../../middleware/auth.js';
-import { browseItems, changeStatus, readItem, removeItem, reportItem } from './service.js';
+import { readSessionUser, requireUser } from '../../middleware/auth.js';
+import {
+  browseItems, changeStatus, matchesForItem, readItem, removeItem, reportItem,
+} from './service.js';
 
 export const itemRoutes = new Hono<AppEnv>();
 
 itemRoutes.get('/', async (c) => {
   const query = parse(itemQuerySchema, c.req.query());
-  return c.json(await browseItems(query));
+  const viewer = await readSessionUser(c);
+  return c.json(await browseItems(query, viewer));
 });
 
-itemRoutes.get('/:id', async (c) => c.json(await readItem(c.req.param('id'))));
+itemRoutes.get('/:id/matches', async (c) => {
+  return c.json({ matches: await matchesForItem(c.req.param('id')) });
+});
+
+itemRoutes.get('/:id', async (c) => {
+  const viewer = await readSessionUser(c);
+  return c.json(await readItem(c.req.param('id'), viewer));
+});
 
 itemRoutes.post('/', requireUser, async (c) => {
   const input = parse(itemInputSchema, await c.req.json());

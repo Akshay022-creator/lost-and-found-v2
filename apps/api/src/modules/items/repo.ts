@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm';
-import { getDb, itemPhotos, items, users } from '@lf/db';
-import type { Item, ItemInput, ItemList, ItemQuery, ItemStatus } from '@lf/shared';
+import { claims, getDb, itemPhotos, items, users } from '@lf/db';
+import type { Item, ItemInput, ItemList, ItemQuery, ItemStatus, Match } from '@lf/shared';
 import { toItem } from '../../lib/mappers.js';
 
 function buildWhere(query: ItemQuery) {
@@ -134,4 +134,83 @@ export async function findItemRow(id: string) {
   const db = getDb();
   const [row] = await db.select().from(items).where(eq(items.id, id));
   return row ?? null;
+}
+
+export async function hasApprovedClaim(itemId: string, userId: string): Promise<boolean> {
+  const db = getDb();
+  const rows = await db
+    .select({ id: claims.id })
+    .from(claims)
+    .where(and(eq(claims.itemId, itemId), eq(claims.userId, userId), eq(claims.status, 'Approved')));
+  return rows.length > 0;
+}
+
+export interface MatchInput {
+  type: string;
+  category: string;
+  block: string;
+  title: string;
+  occurredOn: string;
+  excludeId?: string;
+}
+
+interface MatchRow extends Record<string, unknown> {
+  id: string;
+  title: string;
+  category: string;
+  block: string;
+  type: string;
+  status: string;
+  occurred_on: string;
+  description: string;
+  photo_url: string | null;
+  score: string;
+}
+
+/**
+ * Weighted similarity: title text (45%), category (25%), block (20%),
+ * date proximity within a 14-day window (10%). Pure SQL over pg_trgm.
+ */
+export async function findMatches(input: MatchInput): Promise<Match[]> {
+  const db = getDb();
+  const { rows } = await db.execute<MatchRow>(sql`
+    SELECT
+      i.id,
+      i.title,
+      i.category,
+      i.block,
+      i.type,
+      i.status,
+      to_char(i.occurred_on, 'YYYY-MM-DD') AS occurred_on,
+      i.description,
+      (SELECT p.url FROM item_photos p WHERE p.item_id = i.id ORDER BY p.created_at LIMIT 1) AS photo_url,
+      ROUND((
+        0.45 * similarity(i.title, ${input.title})
+        + 0.25 * CASE WHEN i.category = ${input.category} THEN 1 ELSE 0 END
+        + 0.20 * CASE WHEN i.block = ${input.block} THEN 1 ELSE 0 END
+        + 0.10 * GREATEST(0, 1 - (ABS(i.occurred_on - ${input.occurredOn}::date) / 14.0))
+      )::numeric, 3) AS score
+    FROM items i
+    WHERE i.type <> ${input.type}
+      AND i.status <> 'Withdrawn'
+      ${input.excludeId ? sql`AND i.id <> ${input.excludeId}` : sql``}
+    ORDER BY score DESC, i.created_at DESC
+    LIMIT 8
+  `);
+
+  return rows
+    .map((row) => ({
+      id: row.id,
+      title: row.title,
+      category: row.category,
+      block: row.block,
+      type: row.type as Match['type'],
+      status: row.status as Match['status'],
+      occurredOn: row.occurred_on,
+      description: row.description,
+      photoUrl: row.photo_url,
+      score: Number(row.score),
+      confidence: Math.round(Number(row.score) * 100),
+    }))
+    .filter((match) => match.score >= 0.35);
 }

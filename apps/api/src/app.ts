@@ -14,6 +14,8 @@ import { handoverRoutes } from './modules/handover/route.js';
 import { adminRoutes } from './modules/admin/route.js';
 import { deviceRoutes } from './modules/devices/route.js';
 import { notificationRoutes } from './modules/notifications/route.js';
+import { matchRoutes } from './modules/matches/route.js';
+import { verifyRoutes } from './modules/verify/route.js';
 
 // Fail at cold start rather than silently signing tokens with a default secret.
 if (process.env.NODE_ENV !== 'test') {
@@ -43,6 +45,8 @@ app.route('/api/handover', handoverRoutes);
 app.route('/api/admin', adminRoutes);
 app.route('/api/devices', deviceRoutes);
 app.route('/api/notifications', notificationRoutes);
+app.route('/api/matches', matchRoutes);
+app.route('/api/verify', verifyRoutes);
 
 app.notFound((c) => c.json({ error: { code: 'NOT_FOUND', message: 'No such endpoint' } }, 404));
 

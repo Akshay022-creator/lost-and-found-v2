@@ -66,6 +66,8 @@ export const itemSchema = itemInputSchema.extend({
   reportedByName: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** False until the viewer is entitled to see contact details. */
+  contactVisible: z.boolean().default(false),
 });
 
 export const itemQuerySchema = paginationSchema.extend({
@@ -111,8 +113,35 @@ export const claimSchema = z.object({
 
 export const claimListSchema = z.object({ claims: z.array(claimSchema) });
 
+export const matchSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  category: z.string(),
+  block: z.string(),
+  type: z.enum(ITEM_TYPES),
+  status: z.enum(ITEM_STATUSES),
+  occurredOn: z.string(),
+  description: z.string(),
+  /** 0..1 weighted score across title, category, block and date proximity. */
+  score: z.number(),
+  confidence: z.number().int(),
+  photoUrl: z.string().nullable(),
+});
+
+export const matchListSchema = z.object({ matches: z.array(matchSchema) });
+
+export const verifySchema = z.object({
+  valid: z.boolean(),
+  code: z.string().optional(),
+  itemTitle: z.string().optional(),
+  block: z.string().optional(),
+  handedOverAt: z.string().optional(),
+  slipNumber: z.string().optional(),
+});
+
 export const handoverSchema = z.object({
   slipNumber: z.string(),
+  handoverCode: z.string(),
   item: itemSchema,
   claimant: z.object({ id: z.string(), name: z.string(), email: z.string() }),
   approvedBy: z.object({ id: z.string(), name: z.string() }).nullable(),
@@ -160,5 +189,8 @@ export type ItemList = z.infer<typeof itemListSchema>;
 export type ClaimInput = z.infer<typeof claimInputSchema>;
 export type Claim = z.infer<typeof claimSchema>;
 export type Handover = z.infer<typeof handoverSchema>;
+export type Match = z.infer<typeof matchSchema>;
+export type MatchList = z.infer<typeof matchListSchema>;
+export type VerifyResult = z.infer<typeof verifySchema>;
 export type AdminStats = z.infer<typeof adminStatsSchema>;
 export type Notification = z.infer<typeof notificationSchema>;

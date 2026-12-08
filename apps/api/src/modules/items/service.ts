@@ -1,21 +1,35 @@
-import type { Item, ItemInput, ItemList, ItemQuery, ItemStatus } from '@lf/shared';
+import type { Item, ItemInput, ItemList, ItemQuery, ItemStatus, Match } from '@lf/shared';
 import { getDb } from '@lf/db';
 import type { SessionUser } from '../../lib/jwt.js';
 import { canTransition } from '../../lib/status-machine.js';
+import { maskContact } from '../../lib/mappers.js';
 import { writeAudit } from '../../lib/audit.js';
 import { fail } from '../../middleware/errors.js';
 import {
-  deleteItem, findItemRow, getItemById, insertItem, listItems, setItemStatus,
+  deleteItem, findItemRow, findMatches, getItemById, hasApprovedClaim,
+  insertItem, listItems, setItemStatus, type MatchInput,
 } from './repo.js';
 
-export function browseItems(query: ItemQuery): Promise<ItemList> {
-  return listItems(query);
+export async function browseItems(query: ItemQuery, viewer: SessionUser | null): Promise<ItemList> {
+  const result = await listItems(query);
+  return {
+    ...result,
+    items: result.items.map((item) =>
+      viewer && viewer.id === item.reportedBy ? item : maskContact(item),
+    ),
+  };
 }
 
-export async function readItem(id: string): Promise<Item> {
+export async function readItem(id: string, viewer: SessionUser | null): Promise<Item> {
   const item = await getItemById(id);
   if (!item) throw fail.notFound('That item no longer exists');
-  return item;
+
+  if (!viewer) return maskContact(item);
+  if (viewer.id === item.reportedBy || viewer.role === 'admin') return item;
+
+  // A verified claimant may see how to reach the finder.
+  const entitled = await hasApprovedClaim(item.id, viewer.id);
+  return entitled ? item : maskContact(item);
 }
 
 export async function reportItem(user: SessionUser, input: ItemInput): Promise<Item> {
@@ -72,4 +86,21 @@ export async function removeItem(user: SessionUser, id: string): Promise<void> {
     entityType: 'item',
     entityId: id,
   });
+}
+
+export async function matchesForItem(id: string): Promise<Match[]> {
+  const item = await getItemById(id);
+  if (!item) throw fail.notFound('That item no longer exists');
+  return findMatches({
+    type: item.type,
+    category: item.category,
+    block: item.block,
+    title: item.title,
+    occurredOn: item.occurredOn,
+    excludeId: item.id,
+  });
+}
+
+export function matchesForDraft(input: MatchInput): Promise<Match[]> {
+  return findMatches(input);
 }

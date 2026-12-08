@@ -105,3 +105,31 @@ query ORs in an `ILIKE` fallback. Cheap, and it covers both cases.
 - No integration tests against a real database. Unit tests cover the status
   machine, password hashing and every shared schema.
 - `apps/android` has not been installed or compiled yet.
+
+---
+
+### 11. Contact details are masked at the API, not hidden in the UI
+
+Item responses originally carried `contactEmail` and `contactPhone` for every
+viewer, which leaked every reporter's details to anyone who opened devtools.
+Masking now happens in the service layer and is signalled by
+`contactVisible`, so a client cannot forget to apply it.
+
+Visible to: the reporter, admins, and a claimant whose claim was approved.
+
+### 12. Match scoring is SQL, not a model
+
+The score is a weighted sum of `pg_trgm` title similarity (45%), category (25%),
+block (20%) and date proximity (10%). No embeddings, no inference service.
+
+Reason: free inference tiers are credit-based and expire, which breaks the
+"free and permanent" constraint. Trigram similarity plus structured fields is
+enough for a campus-sized corpus and stays explainable — you can show a user
+exactly why two items were paired.
+
+### 13. Handover codes are public but carry no personal data
+
+`GET /api/verify/:code` is unauthenticated so anyone holding a printed slip can
+check it. It returns the item title, block, handover date and slip number, and
+nothing else. Codes use an alphabet without 0/O/1/I/L so a slip can be read
+aloud over the phone.

@@ -8,6 +8,7 @@ import { renderItem } from './features/items/detail.js';
 import { renderReport } from './features/items/form.js';
 import { renderMyClaims } from './features/claims/review.js';
 import { renderReceipt } from './features/handover/receipt.js';
+import { renderVerify } from './features/verify/page.js';
 import { renderAdmin } from './features/admin/dashboard.js';
 import { renderLogin, renderRegister } from './features/auth/pages.js';
 
@@ -113,6 +114,7 @@ async function main(): Promise<void> {
     '/report': renderReport,
     '/claims': renderMyClaims,
     '/receipt/:itemId': renderReceipt,
+    '/verify/:code': renderVerify,
     '/admin': renderAdmin,
     '/login': renderLogin,
     '/register': renderRegister,

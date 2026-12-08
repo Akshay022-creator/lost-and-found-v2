@@ -1,9 +1,10 @@
 import { BLOCKS, CATEGORIES, ITEM_TYPES, itemInputSchema } from '@lf/shared';
 import { h } from '../../core/dom.js';
 import { api } from '../../core/api.js';
+import type { Match } from '@lf/shared';
 import { getUser } from '../../core/auth.js';
 import { navigate } from '../../core/router.js';
-import { today } from '../../core/format.js';
+import { formatDate, today } from '../../core/format.js';
 import { toast } from '../../core/toast.js';
 import { button, card, errorText, field, selectField } from '../../ui/index.js';
 import { getView } from '../view.js';
@@ -74,6 +75,59 @@ export function renderReport(): void {
   );
 
   grid.append(urgent, photoBlock);
+
+  const checkStatus = h('p', { class: 'field-hint' });
+  const matchList = h('div', { class: 'stack' });
+
+  const checkButton = button('Check for similar reports', {
+    variant: 'subtle',
+    onClick: async () => {
+      const data = new FormData(form);
+      const title = String(data.get('title') ?? '').trim();
+      if (title.length < 3) {
+        checkStatus.textContent = 'Type the item name first.';
+        return;
+      }
+      checkStatus.textContent = 'Checking…';
+      matchList.replaceChildren();
+      try {
+        const { matches } = await api.matchesForDraft({
+          type: String(data.get('type') ?? 'Lost'),
+          category: String(data.get('category') ?? 'Other'),
+          block: String(data.get('block') ?? 'IT'),
+          title,
+          occurredOn: String(data.get('occurredOn') ?? today()),
+        });
+        if (matches.length === 0) {
+          checkStatus.textContent = 'No similar reports found. Good to go.';
+          return;
+        }
+        checkStatus.textContent = 'Similar reports already exist — check these before posting:';
+        for (const match of matches.slice(0, 3) as Match[]) {
+          matchList.append(
+            h('div', { class: 'card', attrs: { style: 'cursor:pointer' }, onClick: () => navigate(`/item/${match.id}`) },
+              h('div', { class: 'spread' },
+                h('strong', { text: match.title }),
+                h('span', { class: 'badge badge-open', text: `${match.confidence}% match` }),
+              ),
+              h('p', { class: 'muted', text: `${match.type} · ${match.block} · ${formatDate(match.occurredOn)}` }),
+            ),
+          );
+        }
+      } catch (err) {
+        checkStatus.textContent = (err as Error).message;
+      }
+    },
+  });
+
+  const duplicateBlock = h('div', { class: 'field span-2' },
+    h('label', { class: 'field-label', text: 'Already reported?' }),
+    checkButton,
+    checkStatus,
+    matchList,
+  );
+
+  grid.append(duplicateBlock);
   form.append(errors, grid, button('Submit report', { type: 'submit' }));
 
   form.addEventListener('submit', async (event) => {

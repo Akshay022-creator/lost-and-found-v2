@@ -16,7 +16,12 @@ export function toPublicUser(row: UserRow): PublicUser {
   };
 }
 
-export function toItem(row: ItemRow, photoUrls: string[], reporterName: string | null): Item {
+export function toItem(
+  row: ItemRow,
+  photoUrls: string[],
+  reporterName: string | null,
+  contactVisible = true,
+): Item {
   return {
     id: row.id,
     type: row.type as Item['type'],
@@ -35,7 +40,13 @@ export function toItem(row: ItemRow, photoUrls: string[], reporterName: string |
     reportedByName: reporterName,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    contactVisible,
   };
+}
+
+/** Removes personal contact details for viewers who are not entitled to them. */
+export function maskContact(item: Item): Item {
+  return { ...item, contactEmail: '', contactPhone: '', contactVisible: false };
 }
 
 export function toClaim(row: ClaimRow, itemTitle?: string): Claim {

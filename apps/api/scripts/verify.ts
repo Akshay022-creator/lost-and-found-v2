@@ -140,6 +140,52 @@ async function main(): Promise<void> {
   const emptyFilter = await call('/api/items?block=Canteen');
   check('filters exclude correctly', (emptyFilter.body?.items?.length ?? 0) === 0);
 
+  console.log('\n— privacy');
+  const anonView = await call(`/api/items/${itemId}`);
+  check(
+    'anonymous viewer sees no contact details',
+    anonView.body?.contactVisible === false && anonView.body?.contactEmail === '',
+    `visible=${anonView.body?.contactVisible} email="${anonView.body?.contactEmail}"`,
+  );
+  const ownerView = await call(`/api/items/${itemId}`, auth(token1));
+  check('owner sees their own contact details', ownerView.body?.contactVisible === true);
+
+  console.log('\n— matching');
+  const lostItem = await call('/api/items', json({
+    type: 'Lost',
+    category: 'Electronics',
+    title: 'Casio calculator black',
+    description: 'Lost my black Casio calculator somewhere in the New IT block last week.',
+    block: 'New IT',
+    location: 'Software Lab 3',
+    occurredOn: '2026-11-16',
+    contactEmail: 'ravi@campus.edu',
+    isUrgent: false,
+    photoUrls: [],
+  }, token2));
+  check('second item created', lostItem.status === 201, `status ${lostItem.status}`);
+  const lostId = lostItem.body?.id as string;
+
+  const matches = await call(`/api/items/${lostId}/matches`);
+  check('a lost report matches the found item', (matches.body?.matches?.length ?? 0) >= 1, `count ${matches.body?.matches?.length}`);
+  check(
+    'match carries a confidence score',
+    (matches.body?.matches?.[0]?.confidence ?? 0) >= 35,
+    `confidence ${matches.body?.matches?.[0]?.confidence}`,
+  );
+
+  const draft = await call('/api/matches', json({
+    type: 'Lost', category: 'Electronics', block: 'New IT',
+    title: 'Casio calculator', occurredOn: '2026-11-15',
+  }));
+  check('pre-post check finds existing items', (draft.body?.matches?.length ?? 0) >= 1, `count ${draft.body?.matches?.length}`);
+
+  const unrelated = await call('/api/matches', json({
+    type: 'Lost', category: 'Books', block: 'Canteen',
+    title: 'Organic chemistry textbook', occurredOn: '2026-01-02',
+  }));
+  check('unrelated drafts match nothing', (unrelated.body?.matches?.length ?? 0) === 0, `count ${unrelated.body?.matches?.length}`);
+
   console.log('\n— claims');
   const ownClaim = await call('/api/claims', json({ itemId, proof: 'This is my own item and I am claiming it' }, token1));
   check('rejects claiming your own item', ownClaim.status === 400, `status ${ownClaim.status}`);
@@ -173,6 +219,21 @@ async function main(): Promise<void> {
   const reg3 = await call('/api/auth/register', json({ name: 'Third Party', email: 'third@campus.edu', password: 'longenough1' }));
   const strangerSlip = await call(`/api/handover/${itemId}`, auth(reg3.body?.token));
   check('stranger cannot read the slip', strangerSlip.status === 403, `status ${strangerSlip.status}`);
+
+  console.log('\n— contact after approval');
+  const claimantView = await call(`/api/items/${itemId}`, auth(token2));
+  check('approved claimant can see contact details', claimantView.body?.contactVisible === true);
+  const strangerView = await call(`/api/items/${itemId}`, auth(reg3.body?.token));
+  check('stranger still cannot see contact details', strangerView.body?.contactVisible === false);
+
+  console.log('\n— slip verification');
+  const code = slip.body?.handoverCode as string;
+  check('slip carries a handover code', Boolean(code) && code !== '—', String(code));
+  const verified = await call(`/api/verify/${code}`);
+  check('public verify confirms the code', verified.body?.valid === true && verified.body?.itemTitle === 'Black Casio calculator', JSON.stringify(verified.body).slice(0, 120));
+  check('verify leaks no personal data', !JSON.stringify(verified.body).includes('@campus.edu'));
+  const bogus = await call('/api/verify/ZZZZZZZZ');
+  check('unknown code is rejected', bogus.body?.valid === false);
 
   console.log('\n— status machine');
   const illegal = await call(`/api/items/${itemId}/status`, {

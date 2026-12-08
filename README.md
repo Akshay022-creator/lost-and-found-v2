@@ -131,6 +131,9 @@ origin, so sessions are httpOnly cookies with no CORS involved.
 | Items (CRUD, filters, pagination, typo-tolerant search) | done |
 | Claims (submit, competing claims, approve, reject) | done |
 | Photos (compress, Blob upload) | done, needs `BLOB_READ_WRITE_TOKEN` |
+| Contact masking until a claim is approved | done |
+| Weighted match scoring + duplicate check | done (45/25/20/10 across title, category, block, date) |
+| Handover code with public QR verification | done |
 | Handover slip | done, print view |
 | Admin dashboard, CSV export, audit log | done |
 | Android app | code complete, not yet built or installed |

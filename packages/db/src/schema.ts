@@ -57,6 +57,7 @@ export const claims = pgTable('claims', {
   proof: text('proof').notNull(),
   contactPhone: text('contact_phone'),
   status: text('status').notNull().default('Pending'),
+  handoverCode: text('handover_code'),
   reviewedBy: uuid('reviewed_by').references(() => users.id),
   reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

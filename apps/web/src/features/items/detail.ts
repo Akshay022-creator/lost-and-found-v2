@@ -70,6 +70,7 @@ export async function renderItem(ctx: RouteContext): Promise<void> {
 
   try {
     const item: Item = await api.item(ctx.params.id ?? '');
+    const related = await api.matchesForItem(item.id).catch(() => ({ matches: [] }));
     const user = getUser();
     const isOwner = user?.id === item.reportedBy;
     const isAdmin = user?.role === 'admin';
@@ -163,6 +164,27 @@ export async function renderItem(ctx: RouteContext): Promise<void> {
       }
     }
 
+    const relatedSection = h('div');
+    if (related.matches.length > 0) {
+      const list = h('div', { class: 'stack' });
+      for (const match of related.matches.slice(0, 3)) {
+        list.append(
+          h('div', { class: 'card', attrs: { style: 'cursor:pointer' }, onClick: () => navigate(`/item/${match.id}`) },
+            h('div', { class: 'spread' },
+              h('strong', { text: match.title }),
+              h('span', { class: 'badge badge-open', text: `${match.confidence}% match` }),
+            ),
+            h('p', { class: 'muted', text: `${match.type} · ${match.block} · ${formatDate(match.occurredOn)}` }),
+          ),
+        );
+      }
+      relatedSection.append(
+        h('h2', { text: 'Possibly related', attrs: { style: 'margin-top:1.5rem' } }),
+        h('p', { class: 'muted', text: 'Scored on title, category, block and date. Not a guarantee.' }),
+        list,
+      );
+    }
+
     const photo = item.photoUrls[0];
 
     view.replaceChildren(
@@ -184,9 +206,16 @@ export async function renderItem(ctx: RouteContext): Promise<void> {
             metaRow('Date', formatDate(item.occurredOn)),
             metaRow('Reported by', item.reportedByName ?? 'Campus member'),
             metaRow('Reported', timeAgo(item.createdAt)),
+            metaRow(
+              'Contact',
+              item.contactVisible
+                ? `${item.contactEmail}${item.contactPhone ? ` · ${item.contactPhone}` : ''}`
+                : 'Hidden until a claim is approved',
+            ),
             actions,
           ),
           claimSection,
+          relatedSection,
           incomingSection,
         ),
       ),

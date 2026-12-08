@@ -34,6 +34,7 @@ handoverRoutes.get('/:itemId', requireUser, async (c) => {
 
   const payload: Handover = {
     slipNumber: `LF-${approved.claim.id.slice(0, 8).toUpperCase()}`,
+    handoverCode: approved.claim.handoverCode ?? '—',
     item,
     claimant: {
       id: approved.claim.userId,

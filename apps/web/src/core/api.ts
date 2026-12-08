@@ -1,6 +1,6 @@
 import type {
   AdminStats, AuthResponse, Claim, ClaimInput, Handover, Item, ItemInput,
-  ItemList, ItemQuery, Notification, PublicUser,
+  ItemList, ItemQuery, MatchList, Notification, PublicUser, VerifyResult,
 } from '@lf/shared';
 import type { ErrorCode } from '@lf/shared';
 
@@ -80,6 +80,10 @@ export const api = {
   rejectClaim: (id: string) => request<{ itemId: string }>(`/api/claims/${id}/reject`, { method: 'POST' }),
 
   handover: (itemId: string) => request<Handover>(`/api/handover/${itemId}`),
+  verify: (code: string) => request<VerifyResult>(`/api/verify/${encodeURIComponent(code)}`),
+  matchesForItem: (id: string) => request<MatchList>(`/api/items/${id}/matches`),
+  matchesForDraft: (body: { type: string; category: string; block: string; title: string; occurredOn: string }) =>
+    request<MatchList>('/api/matches', { method: 'POST', body: JSON.stringify(body) }),
 
   notifications: () => request<{ notifications: Notification[] }>('/api/notifications'),
   markRead: () => request<{ ok: boolean }>('/api/notifications/read', { method: 'POST' }),

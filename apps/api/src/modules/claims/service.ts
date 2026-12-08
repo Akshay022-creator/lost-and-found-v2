@@ -6,6 +6,7 @@ import { writeAudit } from '../../lib/audit.js';
 import { toClaim } from '../../lib/mappers.js';
 import { fail } from '../../middleware/errors.js';
 import { notifyUser } from '../notifications/service.js';
+import { generateHandoverCode } from '../../lib/codes.js';
 
 const claimSelect = { claim: claims, userName: users.name, itemTitle: items.title };
 
@@ -88,7 +89,12 @@ export async function approveClaim(user: SessionUser, claimId: string): Promise<
 
       await tx
         .update(claims)
-        .set({ status: 'Approved', reviewedBy: user.id, reviewedAt: new Date() })
+        .set({
+          status: 'Approved',
+          reviewedBy: user.id,
+          reviewedAt: new Date(),
+          handoverCode: claim.handoverCode ?? generateHandoverCode(),
+        })
         .where(eq(claims.id, claimId));
 
       await tx
