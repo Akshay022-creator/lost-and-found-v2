@@ -10,3 +10,4 @@ coverage/
 apps/android/android/
 apps/android/ios/
 apps/android/.expo/
+.netlify/
