@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import QRCode from 'qrcode';
 import { eq } from 'drizzle-orm';
 import { claims, getDb, items } from '@lf/db';
 import type { VerifyResult } from '@lf/shared';
@@ -34,4 +35,22 @@ verifyRoutes.get('/:code', async (c) => {
     slipNumber: `LF-${row.claim.id.slice(0, 8).toUpperCase()}`,
   };
   return c.json(result);
+});
+
+/** SVG QR pointing at the public verification page for this code. */
+verifyRoutes.get('/:code/qr', async (c) => {
+  const code = c.req.param('code').trim().toUpperCase();
+  if (code.length < 6 || code.length > 12) return c.text('Invalid code', 400);
+
+  const origin = new URL(c.req.url).origin;
+  const svg = await QRCode.toString(`${origin}/?verify=${code}`, {
+    type: 'svg',
+    margin: 1,
+    width: 180,
+  });
+
+  return c.body(svg, 200, {
+    'content-type': 'image/svg+xml',
+    'cache-control': 'public, max-age=86400',
+  });
 });

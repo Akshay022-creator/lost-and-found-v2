@@ -921,15 +921,28 @@ function previewPhoto(e) {
   const file = e.target.files[0];
   if (!file) return;
   if (file.size > 5 * 1024 * 1024) { showToast('Photo must be under 5MB.', 'error'); return; }
+
   const reader = new FileReader();
   reader.onload = ev => {
-    photoBase64 = ev.target.result;
-    const preview = document.getElementById('photoPreview');
-    const container = document.getElementById('photoPreviewContainer');
-    if (preview && container) {
-      preview.src = photoBase64;
-      container.style.display = 'inline-block';
-    }
+    const img = new Image();
+    img.onload = () => {
+      // Re-encode through a canvas: shrinks the file and strips EXIF/GPS.
+      const MAX_EDGE = 1600;
+      const scale = Math.min(1, MAX_EDGE / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      photoBase64 = canvas.toDataURL('image/webp', 0.8);
+
+      const preview = document.getElementById('photoPreview');
+      const container = document.getElementById('photoPreviewContainer');
+      if (preview && container) {
+        preview.src = photoBase64;
+        container.style.display = 'inline-block';
+      }
+    };
+    img.src = ev.target.result;
   };
   reader.readAsDataURL(file);
 }
@@ -960,6 +973,19 @@ async function submitReport(e) {
 
   if (STATE.backendConnected) {
     try {
+      let photoUrls = [];
+      if (photoBase64) {
+        try {
+          const uploaded = await apiRequest('/api/uploads', {
+            method: 'POST',
+            body: JSON.stringify({ dataUrl: photoBase64 }),
+          });
+          if (uploaded && uploaded.url) photoUrls = [uploaded.url];
+        } catch (uploadErr) {
+          showToast('Photo could not be uploaded — saving without it.', 'warning');
+        }
+      }
+
       await apiRequest('/api/items', {
         method: 'POST',
         body: JSON.stringify({
@@ -973,7 +999,7 @@ async function submitReport(e) {
           contactEmail: contact,
           contactPhone: phone,
           isUrgent,
-          photoUrls: [],
+          photoUrls,
         }),
       });
       await syncFromBackend();
@@ -1130,6 +1156,8 @@ function openReceiptModal(itemId) {
         * This document certifies that the aforementioned belonging was surrendered and successfully reclaimed through the Campus Lost &amp; Found Portal after verification of identity and private ownership details.
       </div>
 
+      <div id="receiptVerify"></div>
+
       <div class="receipt-signatures">
         <div class="sig-box">Signature of Claimant</div>
         <div class="sig-box">Campus Desk Officer Stamp</div>
@@ -1138,6 +1166,31 @@ function openReceiptModal(itemId) {
   `;
 
   document.getElementById('receiptModal').classList.add('open');
+  loadHandoverVerification(itemId);
+}
+
+async function loadHandoverVerification(itemId) {
+  const slot = document.getElementById('receiptVerify');
+  if (!slot) return;
+  slot.innerHTML = '';
+  try {
+    const data = await apiRequest(`/api/handover/${itemId}`);
+    if (!data || !data.handoverCode || data.handoverCode === '—') return;
+    const code = data.handoverCode;
+    slot.innerHTML = `
+      <div class="receipt-verify">
+        <img src="/api/verify/${code}/qr" alt="Verification code ${code}" width="110" height="110" />
+        <div>
+          <div class="receipt-verify-label">Verification code</div>
+          <div class="receipt-verify-code">${escHtml(code)}</div>
+          <div class="receipt-verify-hint">
+            Scan or visit <strong>/?verify=${escHtml(code)}</strong> to confirm this slip is genuine.
+          </div>
+        </div>
+      </div>`;
+  } catch {
+    /* slip still prints without a code if the viewer is not entitled to it */
+  }
 }
 
 function printReceipt() {
@@ -1678,6 +1731,46 @@ function formatWhatsAppPhone(phone) {
 // =============================================
 //  INITIALIZATION
 // =============================================
+async function renderVerifyPage(code) {
+  const target = document.getElementById('verifyResult');
+  if (!target) return;
+  showPage('verify');
+  target.innerHTML = `<div class="verify-loading">Checking code…</div>`;
+
+  try {
+    const result = await apiRequest(`/api/verify/${encodeURIComponent(code)}`);
+    if (!result || !result.valid) {
+      target.innerHTML = `
+        <div class="verify-card verify-bad">
+          <div class="verify-icon">✖</div>
+          <h2>Not a valid slip</h2>
+          <p>No handover record matches this code. Check the characters — 0/O and 1/I/L are never used.</p>
+        </div>`;
+      return;
+    }
+    target.innerHTML = `
+      <div class="verify-card verify-good">
+        <div class="verify-icon">✔</div>
+        <h2>Genuine handover slip</h2>
+        <p>This item was officially handed over through the campus portal.</p>
+        <table class="receipt-table" style="margin-top:1rem;">
+          <tr><td style="width:40%;"><strong>Slip number:</strong></td><td>${escHtml(result.slipNumber || '—')}</td></tr>
+          <tr><td><strong>Item:</strong></td><td>${escHtml(result.itemTitle || '—')}</td></tr>
+          <tr><td><strong>Campus block:</strong></td><td>${escHtml(blockFromApi(result.block || ''))}</td></tr>
+          <tr><td><strong>Handed over:</strong></td><td>${formatDate(result.handedOverAt)}</td></tr>
+        </table>
+        <p class="verify-note">Personal details are never shown on this page.</p>
+      </div>`;
+  } catch {
+    target.innerHTML = `
+      <div class="verify-card verify-bad">
+        <div class="verify-icon">⚠</div>
+        <h2>Could not check this code</h2>
+        <p>Please try again in a moment.</p>
+      </div>`;
+  }
+}
+
 (async function init() {
   initTheme();
   const dateInp = document.getElementById('itemDate');
@@ -1696,4 +1789,7 @@ function formatWhatsAppPhone(phone) {
   }
 
   renderHome();
+
+  const verifyCode = new URLSearchParams(window.location.search).get('verify');
+  if (verifyCode) renderVerifyPage(verifyCode.trim().toUpperCase());
 })();
