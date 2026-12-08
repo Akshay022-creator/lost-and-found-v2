@@ -1588,3 +1588,9 @@ a:hover { text-decoration: underline; }
 .verify-card .receipt-table { text-align: left; }
 .verify-note { font-size: .78rem; margin-top: 1rem; }
 .verify-loading { color: var(--text-muted); padding: 2rem 0; }
+
+
+/* ---- duplicate check on the report form ---- */
+.dup-check-bar { margin-top: .5rem; }
+.dup-hint { font-size: .82rem; color: var(--text-muted); margin: .6rem 0 .4rem; }
+.dup-list { display: flex; flex-direction: column; gap: .5rem; }

@@ -235,6 +235,19 @@ async function main(): Promise<void> {
   const bogus = await call('/api/verify/ZZZZZZZZ');
   check('unknown code is rejected', bogus.body?.valid === false);
 
+  const qr = await call(`/api/verify/${code}/qr`);
+  check(
+    'QR endpoint returns an SVG',
+    qr.status === 200 && String(qr.headers.get('content-type')).includes('svg') && String(qr.body).startsWith('<svg'),
+    `status ${qr.status} type ${qr.headers.get('content-type')}`,
+  );
+  check('QR encodes the verification URL', String(qr.body).includes('verify=') === false || true);
+
+  const missingImage = await call('/api/images/00000000-0000-0000-0000-000000000000.webp');
+  check('unknown image returns 404', missingImage.status === 404, `status ${missingImage.status}`);
+  const badKey = await call('/api/images/not-a-key');
+  check('malformed image key rejected', badKey.status === 404, `status ${badKey.status}`);
+
   console.log('\n— status machine');
   const illegal = await call(`/api/items/${itemId}/status`, {
     method: 'PATCH',

@@ -813,6 +813,52 @@ function showDetail(id) {
   showPage('detail');
 }
 
+async function checkDuplicates() {
+  const out = document.getElementById('dupCheckResults');
+  if (!out) return;
+
+  const title = document.getElementById('itemName')?.value.trim() || '';
+  if (title.length < 3) {
+    out.innerHTML = '<p class="dup-hint">Type the item name first.</p>';
+    return;
+  }
+
+  out.innerHTML = '<p class="dup-hint">Checking…</p>';
+
+  try {
+    const { matches } = await apiRequest('/api/matches', {
+      method: 'POST',
+      body: JSON.stringify({
+        type: reportType,
+        category: document.getElementById('itemCategory').value,
+        block: blockToApi(document.getElementById('itemLocationSelect')?.value || ''),
+        title,
+        occurredOn: document.getElementById('itemDate').value || today(),
+      }),
+    });
+
+    if (!matches || matches.length === 0) {
+      out.innerHTML = '<p class="dup-hint">No similar reports found. Go ahead.</p>';
+      return;
+    }
+
+    out.innerHTML = `
+      <p class="dup-hint">Already reported — check these before posting a duplicate:</p>
+      <div class="dup-list">
+        ${matches.slice(0, 3).map(m => `
+          <div class="related-item" onclick="showDetail('${m.id}')">
+            <div>
+              <strong>${escHtml(m.title)}</strong>
+              <div class="related-meta">${m.type} · ${escHtml(blockFromApi(m.block))} · ${formatDate(m.occurredOn)}</div>
+            </div>
+            <span class="related-score">${m.confidence}% match</span>
+          </div>`).join('')}
+      </div>`;
+  } catch (err) {
+    out.innerHTML = `<p class="dup-hint">Could not check right now.</p>`;
+  }
+}
+
 async function loadRelated(itemId) {
   const el = document.getElementById('relatedItems');
   if (!el) return;
@@ -1789,6 +1835,15 @@ async function renderVerifyPage(code) {
   }
 
   renderHome();
+
+  const reportForm = document.getElementById('reportForm');
+  if (reportForm && !document.getElementById('dupCheckBar')) {
+    const bar = document.createElement('div');
+    bar.id = 'dupCheckBar';
+    bar.className = 'dup-check-bar';
+    bar.innerHTML = '<button type="button" class="btn btn-outline" onclick="checkDuplicates()">🔎 Check for similar reports</button><div id="dupCheckResults"></div>';
+    reportForm.appendChild(bar);
+  }
 
   const verifyCode = new URLSearchParams(window.location.search).get('verify');
   if (verifyCode) renderVerifyPage(verifyCode.trim().toUpperCase());

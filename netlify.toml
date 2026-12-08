@@ -2,7 +2,7 @@
 [build]
   # Migrations run only when DATABASE_URL exists, so the build never breaks
   # before the database is connected.
-  command = "npm run build && (test -n \"$DATABASE_URL\" && npm run db:migrate || echo 'DATABASE_URL not set - skipping migrations')"
+  command = "npm run build && (test -n \"$DATABASE_URL\" && (npm run db:migrate && npm run db:seed) || echo 'DATABASE_URL not set - skipping migrations')"
   publish = "apps/web/dist"
 
 [build.environment]

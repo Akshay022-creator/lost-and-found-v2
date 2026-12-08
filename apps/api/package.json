@@ -10,6 +10,7 @@
     "verify:e2e": "tsx scripts/verify.ts"
   },
   "dependencies": {
+    "@embedded-postgres/linux-x64": "^19.0.0-beta.20",
     "@lf/db": "*",
     "@lf/shared": "*",
     "@netlify/blobs": "^10.7.13",
