@@ -1,9 +1,9 @@
 # Campus Lost & Found
 
 Report lost items, claim found ones, verify ownership, and record the handover.
-One TypeScript API, one web client, one Android app, one Postgres database.
+One TypeScript API, one web client, one Postgres database.
 
-**Stack:** Neon Postgres · Hono on Netlify Functions (TypeScript) · Vanilla JS + Vite · Expo React Native · Netlify Blobs
+**Stack:** Neon Postgres · Hono on Netlify Functions (TypeScript) · Vanilla JS + Vite · Netlify Blobs
 
 ---
 
@@ -13,7 +13,6 @@ One TypeScript API, one web client, one Android app, one Postgres database.
 apps/
   api/        Hono API — one module per domain (route → service → repo)
   web/        The client — original design, vanilla JS + Vite
-  android/    Expo app (separate install, see its README)
 packages/
   shared/     zod schemas + types used by ALL clients and the server
   db/         Drizzle schema, connection pool, migrations
@@ -22,24 +21,9 @@ docs/         API reference, decision log
 ```
 
 `packages/shared` is the contract. A field change there breaks compilation in the
-API, the web client and the Android app at once, instead of failing in production.
+API and the web client at once, instead of failing in production.
 
 ---
-
-## Download the Android app
-
-The APK is built automatically by GitHub Actions and attached to the latest
-release — no Android SDK, Expo account or build step needed.
-
-**Direct download:**
-https://github.com/Akshay022-creator/lost-and-found-v2/releases/latest/download/campus-lost-and-found.apk
-
-Install it on an Android phone (allow "install unknown apps" when prompted),
-then sign in with the same account you use on the website.
-
-To rebuild it, push a version tag — `git tag v2.0.3 && git push origin v2.0.3` —
-and the workflow in `.github/workflows/android.yml` compiles and publishes it.
-
 
 ## Local setup
 
@@ -123,7 +107,7 @@ origin, so sessions are httpOnly cookies with no CORS involved.
 ## Security notes
 
 - Passwords: bcrypt, cost 10. Sessions: JWT in an httpOnly cookie (web) or a
-  bearer token in `expo-secure-store` (Android).
+  bearer token for API clients.
 - `JWT_SECRET` is required — the API refuses to boot without it. There is no
   default fallback.
 - Login is rate limited to 5 failures per email per 15 minutes, tracked in the
@@ -152,7 +136,6 @@ origin, so sessions are httpOnly cookies with no CORS involved.
 | Handover slip | done, print view |
 | Demo seed (10 sample items, runs once on an empty database) | done |
 | Admin dashboard, CSV export, audit log | done |
-| Android app | code complete, not yet built or installed |
 | Push notifications | registration stored; FCM delivery is a stub |
 | In-app notification bell (web UI) | API done, bell not built |
 | Admin role assignment | one SQL line, see below |

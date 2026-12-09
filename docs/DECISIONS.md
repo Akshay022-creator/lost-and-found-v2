@@ -39,12 +39,12 @@ migration runner (`src/migrate.ts`) is idempotent and records applied files in a
 Do not run `drizzle-kit generate` against this schema without diffing — it does
 not know about the constraints written in SQL.
 
-### 4. Dual auth: cookie for web, bearer for Android
+### 4. Dual auth: cookie for web, bearer token for API clients
 
-The plan said httpOnly cookies, then Android arrived. The API now accepts either:
+The plan said httpOnly cookies, then a native client arrived. The API accepts either:
 
 - `lf_session` httpOnly cookie (browser)
-- `Authorization: Bearer <jwt>` (Android, stored in `expo-secure-store`)
+- `Authorization: Bearer <jwt>` (non-browser clients, stored in secure device storage)
 
 Same token, same signing, same expiry. The route handler does not know which
 client called it — that was the point of keeping the API client-agnostic.
@@ -61,17 +61,16 @@ per email over a 15-minute window. No Redis, no extra service, no cost.
 then stops at a log line.
 
 Reason: FCM HTTP v1 requires an OAuth2 access token from a service account, not
-just a server key. Wiring it before the Android app exists would be untested
+just a server key. Wiring it before a mobile client exists would be untested
 code pretending to work. When the app ships, this is the one function to fill in.
 
-### 7. `apps/android` is outside the npm workspaces
+### 7. The Android client was removed
 
-Including it would pull the whole Expo/React Native toolchain into every root
-`npm install`, slowing CI and the web build for no benefit. It has its own
-`package.json` and install.
+An Expo app was built against the same API and released as an APK, then
+removed at the team's request. The API keeps its bearer-token path and the
+`/api/devices` endpoint, so a mobile client can be added back without
+touching the server.
 
-Consequence: it imports `packages/shared` through a relative path (`src/shared.ts`)
-with `metro.config.js` watching the monorepo root. No workspace protocol.
 
 ### 8. Photos never touch the database
 
@@ -100,11 +99,8 @@ query ORs in an `ILIKE` fallback. Cheap, and it covers both cases.
 ## Known gaps
 
 - The web notification bell is not built; the API for it is.
-- The Android report screen has no photo picker yet, and contact email is
-  hardcoded to a placeholder — it needs the signed-in user's email.
 - No integration tests against a real database. Unit tests cover the status
   machine, password hashing and every shared schema.
-- `apps/android` has not been installed or compiled yet.
 
 ---
 
