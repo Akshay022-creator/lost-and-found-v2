@@ -3,7 +3,7 @@
 Report lost items, claim found ones, verify ownership, and record the handover.
 One TypeScript API, one web client, one Android app, one Postgres database.
 
-**Stack:** Neon Postgres · Hono on Vercel (TypeScript) · Vanilla TypeScript + Vite · Expo React Native · Vercel Blob
+**Stack:** Neon Postgres · Hono on Netlify Functions (TypeScript) · Vanilla JS + Vite · Expo React Native · Netlify Blobs
 
 ---
 
@@ -12,7 +12,7 @@ One TypeScript API, one web client, one Android app, one Postgres database.
 ```
 apps/
   api/        Hono API — one module per domain (route → service → repo)
-  web/        Vanilla TypeScript client, no framework
+  web/        The client — original design, vanilla JS + Vite
   android/    Expo app (separate install, see its README)
 packages/
   shared/     zod schemas + types used by ALL clients and the server
@@ -95,7 +95,7 @@ origin, so sessions are httpOnly cookies with no CORS involved.
 |---|---|
 | `DATABASE_URL` | Neon **pooled** connection string |
 | `JWT_SECRET` | `openssl rand -base64 32` |
-| `BLOB_READ_WRITE_TOKEN` | from a Vercel Blob store |
+| *(nothing for photos)* | Netlify Blobs is used automatically inside Netlify Functions |
 | `APP_ORIGIN` | your production URL |
 
 4. Set the function region to the one nearest your Neon project (`sin1` if your
@@ -130,15 +130,17 @@ origin, so sessions are httpOnly cookies with no CORS involved.
 | Auth (register, login, logout, rate limit) | done |
 | Items (CRUD, filters, pagination, typo-tolerant search) | done |
 | Claims (submit, competing claims, approve, reject) | done |
-| Photos (compress, Blob upload) | done, needs `BLOB_READ_WRITE_TOKEN` |
+| Photos (compress in browser, Netlify Blobs) | done, no token needed |
 | Contact masking until a claim is approved | done |
 | Weighted match scoring + duplicate check | done (45/25/20/10 across title, category, block, date) |
 | Handover code with public QR verification | done |
 | Handover slip | done, print view |
+| Demo seed (10 sample items, runs once on an empty database) | done |
 | Admin dashboard, CSV export, audit log | done |
 | Android app | code complete, not yet built or installed |
 | Push notifications | registration stored; FCM delivery is a stub |
 | In-app notification bell (web UI) | API done, bell not built |
+| Admin role assignment | one SQL line, see below |
 | Saved searches, QR entry, i18n | planned — see the ideas doc |
 
 See `docs/DECISIONS.md` for where this build departs from the plan, and why.
