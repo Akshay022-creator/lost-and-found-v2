@@ -26,6 +26,21 @@ API, the web client and the Android app at once, instead of failing in productio
 
 ---
 
+## Download the Android app
+
+The APK is built automatically by GitHub Actions and attached to the latest
+release — no Android SDK, Expo account or build step needed.
+
+**Direct download:**
+https://github.com/Akshay022-creator/lost-and-found-v2/releases/latest/download/campus-lost-and-found.apk
+
+Install it on an Android phone (allow "install unknown apps" when prompted),
+then sign in with the same account you use on the website.
+
+To rebuild it, push a version tag — `git tag v2.0.3 && git push origin v2.0.3` —
+and the workflow in `.github/workflows/android.yml` compiles and publishes it.
+
+
 ## Local setup
 
 ```bash
