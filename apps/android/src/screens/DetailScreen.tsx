@@ -4,7 +4,15 @@ import { api } from '../api';
 import { colors, radius } from '../theme';
 import type { Item } from '../shared';
 
-export default function DetailScreen({ id, onBack }: { id: string; onBack: () => void }) {
+export default function DetailScreen({
+  id,
+  onBack,
+  onOpenReceipt,
+}: {
+  id: string;
+  onBack: () => void;
+  onOpenReceipt?: (id: string) => void;
+}) {
   const [item, setItem] = useState<Item | null>(null);
   const [proof, setProof] = useState('');
   const [message, setMessage] = useState<string | null>(null);
@@ -60,6 +68,12 @@ export default function DetailScreen({ id, onBack }: { id: string; onBack: () =>
         <Text style={styles.metaLine}>👤 {item.reportedByName ?? 'Campus member'}</Text>
       </View>
 
+      {item.status === 'Returned' && onOpenReceipt ? (
+        <Pressable style={styles.receiptButton} onPress={() => onOpenReceipt(item.id)}>
+          <Text style={styles.receiptText}>View handover slip</Text>
+        </Pressable>
+      ) : null}
+
       {message ? <Text style={styles.notice}>{message}</Text> : null}
 
       {canClaim ? (
@@ -95,5 +109,7 @@ const styles = StyleSheet.create({
   button: { backgroundColor: colors.brand, borderRadius: radius.sm, padding: 14, alignItems: 'center' },
   buttonText: { color: '#fff', fontWeight: '700' },
   notice: { backgroundColor: colors.warningSoft, color: colors.warning, padding: 10, borderRadius: radius.sm },
+  receiptButton: { backgroundColor: colors.brandSoft, borderRadius: radius.sm, padding: 12, alignItems: 'center' },
+  receiptText: { color: colors.brand, fontWeight: '700' },
   error: { color: colors.danger },
 });

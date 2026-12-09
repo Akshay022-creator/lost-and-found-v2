@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { loadToken, setToken } from './src/api';
+import { api, loadToken, setToken } from './src/api';
+import { getSessionUser, setSessionUser } from './src/session';
 import { registerForPush } from './src/push';
 import { colors } from './src/theme';
 import LoginScreen from './src/screens/LoginScreen';
@@ -9,22 +10,37 @@ import BrowseScreen from './src/screens/BrowseScreen';
 import DetailScreen from './src/screens/DetailScreen';
 import ReportScreen from './src/screens/ReportScreen';
 import ClaimsScreen from './src/screens/ClaimsScreen';
+import AdminScreen from './src/screens/AdminScreen';
+import ReceiptScreen from './src/screens/ReceiptScreen';
 
 type Screen =
   | { name: 'browse' }
   | { name: 'detail'; id: string }
   | { name: 'report' }
-  | { name: 'claims' };
+  | { name: 'claims' }
+  | { name: 'admin' }
+  | { name: 'receipt'; id: string };
 
 export default function App() {
   const [ready, setReady] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [screen, setScreen] = useState<Screen>({ name: 'browse' });
 
   useEffect(() => {
     void (async () => {
       const token = await loadToken();
-      setSignedIn(Boolean(token));
+      if (token) {
+        try {
+          const { user } = await api.me();
+          setSessionUser(user);
+          setIsAdmin(user?.role === 'admin');
+          setSignedIn(Boolean(user));
+        } catch {
+          // Offline: keep the token and let the browse screen surface the error.
+          setSignedIn(true);
+        }
+      }
       setReady(true);
       if (token) await registerForPush();
     })();
@@ -32,13 +48,16 @@ export default function App() {
 
   const onSignedIn = useCallback(async () => {
     setSignedIn(true);
+    setIsAdmin(getSessionUser()?.role === 'admin');
     setScreen({ name: 'browse' });
     await registerForPush();
   }, []);
 
   const signOut = useCallback(async () => {
     await setToken(null);
+    setSessionUser(null);
     setSignedIn(false);
+    setIsAdmin(false);
   }, []);
 
   if (!ready) {
@@ -58,6 +77,13 @@ export default function App() {
     );
   }
 
+  const tabs: Array<{ name: Screen['name']; label: string }> = [
+    { name: 'browse', label: 'Browse' },
+    { name: 'report', label: 'Report' },
+    { name: 'claims', label: 'Claims' },
+  ];
+  if (isAdmin) tabs.push({ name: 'admin', label: 'Admin' });
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar style="dark" />
@@ -67,24 +93,30 @@ export default function App() {
           <BrowseScreen onOpen={(id) => setScreen({ name: 'detail', id })} />
         )}
         {screen.name === 'detail' && (
-          <DetailScreen id={screen.id} onBack={() => setScreen({ name: 'browse' })} />
+          <DetailScreen
+            id={screen.id}
+            onBack={() => setScreen({ name: 'browse' })}
+            onOpenReceipt={(id) => setScreen({ name: 'receipt', id })}
+          />
         )}
         {screen.name === 'report' && <ReportScreen onDone={() => setScreen({ name: 'browse' })} />}
         {screen.name === 'claims' && <ClaimsScreen />}
+        {screen.name === 'admin' && <AdminScreen />}
+        {screen.name === 'receipt' && (
+          <ReceiptScreen itemId={screen.id} onBack={() => setScreen({ name: 'detail', id: screen.id })} />
+        )}
       </View>
 
       <View style={styles.tabs}>
-        {([
-          ['browse', 'Browse'],
-          ['report', 'Report'],
-          ['claims', 'My claims'],
-        ] as const).map(([name, label]) => (
+        {tabs.map((tab) => (
           <Pressable
-            key={name}
-            style={[styles.tab, screen.name === name && styles.tabActive]}
-            onPress={() => setScreen({ name } as Screen)}
+            key={tab.name}
+            style={[styles.tab, screen.name === tab.name && styles.tabActive]}
+            onPress={() => setScreen({ name: tab.name } as Screen)}
           >
-            <Text style={[styles.tabText, screen.name === name && styles.tabTextActive]}>{label}</Text>
+            <Text style={[styles.tabText, screen.name === tab.name && styles.tabTextActive]}>
+              {tab.label}
+            </Text>
           </Pressable>
         ))}
         <Pressable style={styles.tab} onPress={() => void signOut()}>

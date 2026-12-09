@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { API_URL } from './config';
+import type { AdminStats, Claim, Handover, PublicUser } from './shared';
 
 const TOKEN_KEY = 'lf_token';
 
@@ -52,16 +53,16 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 export const api = {
   health: () => request<{ ok: boolean }>('/api/health'),
   login: (email: string, password: string) =>
-    request<{ user: unknown; token: string }>('/api/auth/login', {
+    request<{ user: PublicUser; token: string }>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     }),
   register: (body: { name: string; email: string; password: string; dept?: string }) =>
-    request<{ user: unknown; token: string }>('/api/auth/register', {
+    request<{ user: PublicUser; token: string }>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  me: () => request<{ user: unknown }>('/api/auth/me'),
+  me: () => request<{ user: PublicUser | null }>('/api/auth/me'),
   items: (query: Record<string, string | number | undefined>) => {
     const params = new URLSearchParams();
     for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== '') params.set(k, String(v));
@@ -71,12 +72,15 @@ export const api = {
     );
   },
   item: (id: string) => request<unknown>(`/api/items/${id}`),
+  handover: (itemId: string) => request<Handover>(`/api/handover/${itemId}`),
+  adminStats: () => request<AdminStats>('/api/admin/stats'),
+  adminClaims: () => request<{ claims: Claim[] }>('/api/admin/claims'),
   createItem: (body: unknown) =>
     request<{ id: string }>('/api/items', { method: 'POST', body: JSON.stringify(body) }),
   submitClaim: (body: { itemId: string; proof: string }) =>
     request<unknown>('/api/claims', { method: 'POST', body: JSON.stringify(body) }),
-  myClaims: () => request<{ claims: unknown[] }>('/api/claims/mine'),
-  incomingClaims: () => request<{ claims: unknown[] }>('/api/claims/incoming'),
+  myClaims: () => request<{ claims: Claim[] }>('/api/claims/mine'),
+  incomingClaims: () => request<{ claims: Claim[] }>('/api/claims/incoming'),
   approveClaim: (id: string) => request<unknown>(`/api/claims/${id}/approve`, { method: 'POST' }),
   rejectClaim: (id: string) => request<unknown>(`/api/claims/${id}/reject`, { method: 'POST' }),
   registerDevice: (token: string) =>

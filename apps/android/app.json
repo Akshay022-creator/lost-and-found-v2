@@ -9,16 +9,24 @@
     "newArchEnabled": true,
     "android": {
       "package": "edu.campus.lostandfound",
-      "permissions": ["CAMERA", "POST_NOTIFICATIONS"],
+      "permissions": [
+        "CAMERA",
+        "POST_NOTIFICATIONS"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#2f5bff"
       }
     },
-    "plugins": ["expo-notifications", "expo-secure-store"],
+    "plugins": [
+      "expo-notifications",
+      "expo-secure-store"
+    ],
     "extra": {
-      "apiUrl": "https://your-project.vercel.app",
+      "apiUrl": "https://akshaykaushik-lost-and-found.netlify.app",
       "enablePush": false,
-      "eas": { "projectId": "REPLACE_WITH_EAS_PROJECT_ID" }
+      "eas": {
+        "projectId": "REPLACE_WITH_EAS_PROJECT_ID"
+      }
     }
   }
 }

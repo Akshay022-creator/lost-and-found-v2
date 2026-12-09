@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api, setToken } from '../api';
+import { setSessionUser } from '../session';
 import { colors, radius } from '../theme';
 
 export default function LoginScreen({ onSignedIn }: { onSignedIn: () => void }) {
@@ -15,6 +16,7 @@ export default function LoginScreen({ onSignedIn }: { onSignedIn: () => void }) 
     try {
       const result = await api.login(email.trim(), password);
       await setToken(result.token);
+      setSessionUser(result.user);
       onSignedIn();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign in failed');

@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-
 import { api } from '../api';
 import { colors, radius } from '../theme';
 import { BLOCKS, CATEGORIES, type ItemType } from '../shared';
+import { getSessionUser } from '../session';
 
 export default function ReportScreen({ onDone }: { onDone: () => void }) {
   const [type, setType] = useState<ItemType>('Found');
@@ -15,13 +16,19 @@ export default function ReportScreen({ onDone }: { onDone: () => void }) {
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
+    const user = getSessionUser();
+    if (!user) {
+      setError('Please sign in again — your session has expired.');
+      return;
+    }
+
     setBusy(true);
     setError(null);
     try {
       await api.createItem({
         type, category, block, title, description, location,
         occurredOn: new Date().toISOString().slice(0, 10),
-        contactEmail: 'me@campus.edu',
+        contactEmail: user.email,
         isUrgent: false,
         photoUrls: [],
       });
