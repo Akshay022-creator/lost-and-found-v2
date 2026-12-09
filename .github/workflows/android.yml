@@ -1,0 +1,61 @@
+name: Build Android APK
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install app dependencies
+        working-directory: apps/android
+        run: npm install --no-audit --no-fund
+
+      - name: Generate the native project
+        working-directory: apps/android
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build the release APK
+        working-directory: apps/android/android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Rename the artifact
+        run: |
+          mkdir -p out
+          cp apps/android/android/app/build/outputs/apk/release/*.apk out/campus-lost-and-found.apk
+          ls -lh out/
+
+      - name: Upload as a workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: campus-lost-and-found-apk
+          path: out/campus-lost-and-found.apk
+          retention-days: 30
+
+      - name: Attach to a GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/campus-lost-and-found.apk
+          name: Campus Lost & Found ${{ github.ref_name }}
+          body: |
+            Android app for the Campus Lost & Found portal.
+
+            Download the APK below, open it on your phone, allow installing
+            from unknown sources, and sign in with your college account.
+          generate_release_notes: true
