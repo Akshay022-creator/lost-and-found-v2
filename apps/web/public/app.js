@@ -6,6 +6,53 @@
 'use strict';
 
 // =============================================
+//  INSTALL AS AN APP (PWA)
+// =============================================
+// Registered synchronously so the event is never missed. Chrome only fires it
+// when the manifest, icons, start_url and display mode all check out.
+let deferredInstallPrompt = null;
+
+function isRunningInstalled() {
+  return window.matchMedia('(display-mode: standalone)').matches ||
+         window.navigator.standalone === true;
+}
+
+function showInstallButton(show) {
+  const item = document.getElementById('installNavItem');
+  if (item) item.style.display = show ? '' : 'none';
+}
+
+window.addEventListener('beforeinstallprompt', (event) => {
+  event.preventDefault();          // keep Chrome's own banner for our button
+  deferredInstallPrompt = event;
+  showInstallButton(true);
+});
+
+window.addEventListener('appinstalled', () => {
+  deferredInstallPrompt = null;
+  showInstallButton(false);
+  showToast('Installed — open it from your home screen.', 'success');
+});
+
+async function installApp() {
+  if (!deferredInstallPrompt) {
+    showToast('Use your browser menu and choose "Install app".', 'info');
+    return;
+  }
+
+  deferredInstallPrompt.prompt();
+  const { outcome } = await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  showInstallButton(false);
+
+  if (outcome === 'accepted') {
+    showToast('Installing the app…', 'success');
+  } else {
+    showToast('No problem — you can install later from the browser menu.', 'info');
+  }
+}
+
+// =============================================
 //  API & STORAGE CONFIGURATION
 // =============================================
 const API_BASE = (() => {
@@ -1773,6 +1820,9 @@ async function renderVerifyPage(code) {
   }
 
   renderHome();
+
+  // Never offer to install something already running as an app.
+  if (isRunningInstalled()) showInstallButton(false);
 
   const reportForm = document.getElementById('reportForm');
   if (reportForm && !document.getElementById('dupCheckBar')) {
