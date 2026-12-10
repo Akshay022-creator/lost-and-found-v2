@@ -129,3 +129,20 @@ exactly why two items were paired.
 check it. It returns the item title, block, handover date and slip number, and
 nothing else. Codes use an alphabet without 0/O/1/I/L so a slip can be read
 aloud over the phone.
+
+---
+
+### 14. The browser demo dataset was removed
+
+The v1 client could run without a backend: it seeded fake items and a fake
+`admin@campus.edu` account into localStorage, and every write had a
+localStorage fallback. That produced a confusing failure — a deleted item
+appeared to come back — because the page had been showing browser data and
+then re-synced from the real database.
+
+It was also a security hole: a known admin password in the bundle meant
+anyone could open the admin UI locally.
+
+Now every read comes from the API, every write refuses to run when the server
+is unreachable, and the header shows "Server unreachable" instead of
+pretending to have data.

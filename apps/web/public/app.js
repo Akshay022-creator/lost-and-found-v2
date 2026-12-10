@@ -86,19 +86,16 @@ function getLocalStore(key) {
 function setLocalStore(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
 
 function getStore(key) {
-  if (STATE.backendConnected) {
-    if (key === KEYS.items) return STATE.items;
-    if (key === KEYS.claims) return STATE.claims;
-    if (key === KEYS.users) return STATE.users;
-  }
-  return getLocalStore(key);
+  if (key === KEYS.items) return STATE.items;
+  if (key === KEYS.claims) return STATE.claims;
+  if (key === KEYS.users) return STATE.users;
+  return [];
 }
 
 function setStore(key, val) {
   if (key === KEYS.items) STATE.items = val;
   if (key === KEYS.claims) STATE.claims = val;
   if (key === KEYS.users) STATE.users = val;
-  setLocalStore(key, val);
 }
 
 function getCurrentUser() {
@@ -181,9 +178,9 @@ function updateDbBadge() {
     badge.className = 'db-badge db-online';
     badge.title = 'Connected to PostgreSQL database';
   } else {
-    badge.textContent = '💾 Local Demo';
+    badge.textContent = '⚠ Server unreachable';
     badge.className = 'db-badge db-offline';
-    badge.title = 'Backend not running — using browser fallback';
+    badge.title = 'Cannot reach the API — showing no data rather than stale data';
   }
 }
 
@@ -212,93 +209,9 @@ function updateThemeIcon(theme) {
 // =============================================
 //  OFFLINE FALLBACK SEED DATA
 // =============================================
-function seedData() {
-  if (!getLocalStore(KEYS.users).length) {
-    const users = [
-      { id: 'u1', name: 'Admin (Security / Student Desk)', email: 'admin@campus.edu', password: 'admin123', role: 'admin', dept: 'Admin Block', createdAt: '2026-10-01' },
-      { id: 'u2', name: 'Campus Student', email: 'student@campus.edu', password: 'pass1234', role: 'user', dept: 'IT Block', createdAt: '2026-10-10' },
-      { id: 'u3', name: 'Faculty Member', email: 'faculty@campus.edu', password: 'pass1234', role: 'user', dept: 'Mechanical Block', createdAt: '2026-10-11' },
-    ];
-    setLocalStore(KEYS.users, users);
-  }
-
-  if (!getLocalStore(KEYS.items).length) {
-    const items = [
-      {
-        id: 'i1', type: 'Lost', status: 'Open', category: 'Electronics',
-        name: 'Apple AirPods Pro (White in Matte Case)', location: 'Central Library – 2nd Floor Study Desk',
-        date: '2026-11-14', desc: 'Lost AirPods Pro in white charging case. Has a small blue sticker on lid and small scratch near bottom.',
-        contact: 'student@campus.edu', phone: '9876543210', photo: '', reportedBy: 'u2', isUrgent: false, createdAt: '2026-11-14',
-      },
-      {
-        id: 'i2', type: 'Found', status: 'Open', category: 'ID/Cards',
-        name: 'Exam Hall Ticket & College ID Card', location: 'IT Block – 2nd Floor Classroom 204',
-        date: '2026-11-16', desc: 'Found student ID card along with Semester Exam Hall ticket left on desk in IT Block 204.',
-        contact: 'faculty@campus.edu', phone: '9876543211', photo: '', reportedBy: 'u3', isUrgent: true, createdAt: '2026-11-16',
-      },
-      {
-        id: 'i3', type: 'Found', status: 'Claim Pending', category: 'Keys',
-        name: 'Set of Bike Keys with Blue Keychain', location: 'Main Canteen – Nescafe Point',
-        date: '2026-11-15', desc: 'Set of 3 keys found near canteen entrance. Includes an ignition key and a mini locker key.',
-        contact: 'admin@campus.edu', phone: '9876543200', photo: '', reportedBy: 'u1', isUrgent: true, createdAt: '2026-11-15',
-      },
-      {
-        id: 'i4', type: 'Lost', status: 'Returned', category: 'Bags',
-        name: 'Navy Blue Wildcraft Backpack', location: 'Mechanical Block – Workshop Hall 2',
-        date: '2026-11-09', desc: 'Navy blue backpack containing engineering drawing instruments and calculator. Returned successfully to owner!',
-        contact: 'student@campus.edu', phone: '9876543210', photo: '', reportedBy: 'u2', isUrgent: false, createdAt: '2026-11-09',
-      },
-      {
-        id: 'i5', type: 'Found', status: 'Open', category: 'Accessories',
-        name: 'Casio Vintage Digital Watch (Silver)', location: 'Sports Ground – Spectator Bench',
-        date: '2026-11-17', desc: 'Found vintage stainless steel digital watch lying on spectator bench near basketball court.',
-        contact: 'admin@campus.edu', phone: '9876543200', photo: '', reportedBy: 'u1', isUrgent: false, createdAt: '2026-11-17',
-      },
-      {
-        id: 'i6', type: 'Lost', status: 'Open', category: 'Books',
-        name: 'Calculus & Structural Analysis Textbook', location: 'Civil Block – Room 102',
-        date: '2026-11-16', desc: 'Hardcover textbook with handwritten sticky notes on Chapter 4. Has bookmarks inside.',
-        contact: 'student@campus.edu', phone: '9876543210', photo: '', reportedBy: 'u2', isUrgent: false, createdAt: '2026-11-16',
-      },
-      {
-        id: 'i7', type: 'Found', status: 'Open', category: 'Electronics',
-        name: 'Scientific Calculator fx-991CW', location: 'New IT Block – Software Lab 3',
-        date: '2026-11-15', desc: 'Black scientific calculator left on workstation table in Lab 3 after afternoon lab session.',
-        contact: 'admin@campus.edu', phone: '9876543200', photo: '', reportedBy: 'u1', isUrgent: false, createdAt: '2026-11-15',
-      },
-      {
-        id: 'i8', type: 'Found', status: 'Open', category: 'Bags',
-        name: 'Stainless Steel Water Bottle & Umbrella', location: 'PU College Block – Ground Floor Lobby',
-        date: '2026-11-17', desc: 'Grey Milton insulated bottle and black foldable umbrella found near staircase.',
-        contact: 'admin@campus.edu', phone: '9876543200', photo: '', reportedBy: 'u1', isUrgent: false, createdAt: '2026-11-17',
-      },
-      {
-        id: 'i9', type: 'Found', status: 'Open', category: 'Books',
-        name: 'Principles of Marketing & Financial Management', location: 'MBA Block – Seminar Hall A',
-        date: '2026-11-17', desc: 'Management textbook left on front row chair after guest lecture in MBA Block.',
-        contact: 'admin@campus.edu', phone: '9876543200', photo: '', reportedBy: 'u1', isUrgent: false, createdAt: '2026-11-17',
-      },
-      {
-        id: 'i10', type: 'Lost', status: 'Open', category: 'Accessories',
-        name: 'Leather Cardholder with Metro Pass', location: 'Admin Block – Main Reception Desk',
-        date: '2026-11-18', desc: 'Brown leather cardholder with bus pass and smart card dropped while visiting accounts section.',
-        contact: 'student@campus.edu', phone: '9876543210', photo: '', reportedBy: 'u2', isUrgent: true, createdAt: '2026-11-18',
-      }
-    ];
-    setLocalStore(KEYS.items, items);
-  }
-
-  if (!getLocalStore(KEYS.claims).length) {
-    const claims = [
-      {
-        id: 'c1', itemId: 'i3', userId: 'u2', userName: 'Campus Student',
-        proof: 'The ignition key has an engraved silver tag, and there is a small black rubber band wrapped around the ring.',
-        phone: '9876543210', status: 'Pending', submittedAt: '2026-11-15',
-      },
-    ];
-    setLocalStore(KEYS.claims, claims);
-  }
-}
+// The browser demo dataset has been removed. Everything is read from the API,
+// so a stale or offline page can never show items that do not exist in the
+// database — which is what made a deleted item appear to come back.
 
 // =============================================
 //  CATEGORY ICONS
@@ -385,17 +298,7 @@ async function login(e) {
     }
   }
 
-  const users = getStore(KEYS.users);
-  const user = users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === password);
-  if (!user) {
-    showError('loginError', 'Invalid email or password.');
-    return;
-  }
-
-  setCurrentUser(user);
-  updateNavAuth(user);
-  showToast(`Welcome back, ${user.name.split(' ')[0]}! 👋`, 'success');
-  showPage('home');
+  showError('loginError', 'Cannot reach the server. Check your connection and try again.');
 }
 
 async function register(e) {
@@ -424,21 +327,7 @@ async function register(e) {
     }
   }
 
-  const users = getStore(KEYS.users);
-  if (users.find(u => u.email.toLowerCase() === email.toLowerCase())) {
-    showError('regError', 'An account with this email already exists.');
-    return;
-  }
-
-  const newUser = {
-    id: genId(), name, email, dept, password, role: 'user', createdAt: today(),
-  };
-  users.push(newUser);
-  setStore(KEYS.users, users);
-  setCurrentUser(newUser);
-  updateNavAuth(newUser);
-  showToast(`Account registered for ${name}! 🎉`, 'success');
-  showPage('home');
+  showError('regError', 'Cannot reach the server. Check your connection and try again.');
 }
 
 async function logout() {
@@ -1004,6 +893,11 @@ function removePhoto() {
 }
 
 async function submitReport(e) {
+  if (!STATE.backendConnected) {
+    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
+    return;
+  }
+
   e.preventDefault();
   const user = getCurrentUser();
   if (!user) { showPage('login'); return; }
@@ -1109,6 +1003,11 @@ function closeModal(id) {
 }
 
 async function submitClaim(e) {
+  if (!STATE.backendConnected) {
+    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
+    return;
+  }
+
   e.preventDefault();
   const user = getCurrentUser();
   if (!user) { showPage('login'); return; }
@@ -1473,6 +1372,11 @@ function renderAdminStats() {
 }
 
 async function adminChangeStatus(itemId, status) {
+  if (!STATE.backendConnected) {
+    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
+    return;
+  }
+
   if (STATE.backendConnected) {
     try {
       await apiRequest(`/api/items/${itemId}/status`, {
@@ -1502,6 +1406,11 @@ async function adminChangeStatus(itemId, status) {
 }
 
 async function adminDeleteItem(itemId) {
+  if (!STATE.backendConnected) {
+    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
+    return;
+  }
+
   if (!confirm('Are you sure you want to delete this campus report?')) return;
   if (STATE.backendConnected) {
     try {
@@ -1522,6 +1431,11 @@ async function adminDeleteItem(itemId) {
 }
 
 async function adminApproveClaim(claimId) {
+  if (!STATE.backendConnected) {
+    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
+    return;
+  }
+
   if (STATE.backendConnected) {
     try {
       await apiRequest(`/api/claims/${claimId}/approve`, { method: 'POST' });
@@ -1553,6 +1467,11 @@ async function adminApproveClaim(claimId) {
 }
 
 async function adminRejectClaim(claimId) {
+  if (!STATE.backendConnected) {
+    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
+    return;
+  }
+
   if (STATE.backendConnected) {
     try {
       await apiRequest(`/api/claims/${claimId}/reject`, { method: 'POST' });
@@ -1580,6 +1499,11 @@ async function adminRejectClaim(claimId) {
 }
 
 async function ownerApproveClaim(claimId) {
+  if (!STATE.backendConnected) {
+    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
+    return;
+  }
+
   if (STATE.backendConnected) {
     try {
       const res = await apiRequest(`/api/claims/${claimId}/approve`, { method: 'POST' });
@@ -1618,6 +1542,11 @@ async function ownerApproveClaim(claimId) {
 }
 
 async function ownerRejectClaim(claimId) {
+  if (!STATE.backendConnected) {
+    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
+    return;
+  }
+
   if (STATE.backendConnected) {
     try {
       const res = await apiRequest(`/api/claims/${claimId}/reject`, { method: 'POST' });
@@ -1654,6 +1583,11 @@ async function ownerRejectClaim(claimId) {
 }
 
 async function ownerMarkReturned(itemId) {
+  if (!STATE.backendConnected) {
+    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
+    return;
+  }
+
   if (!confirm('Mark this item as successfully returned and close the report?')) return;
   if (STATE.backendConnected) {
     try {
@@ -1682,6 +1616,11 @@ async function ownerMarkReturned(itemId) {
 }
 
 async function deleteItem(itemId) {
+  if (!STATE.backendConnected) {
+    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
+    return;
+  }
+
   if (!confirm('Are you sure you want to delete your item report?')) return;
   if (STATE.backendConnected) {
     try {
@@ -1822,7 +1761,6 @@ async function renderVerifyPage(code) {
   const dateInp = document.getElementById('itemDate');
   if (dateInp) dateInp.value = today();
 
-  seedData();
   await syncFromBackend();
 
   const user = getCurrentUser();

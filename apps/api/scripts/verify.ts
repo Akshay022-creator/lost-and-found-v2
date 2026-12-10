@@ -268,6 +268,24 @@ async function main(): Promise<void> {
   check('admin stats load', stats.status === 200 && stats.body?.items?.returned === 1, `status ${stats.status} ${JSON.stringify(stats.body).slice(0, 200)}`);
   check('median days to return computed', stats.body?.medianDaysToReturn !== undefined, String(stats.body?.medianDaysToReturn));
 
+  console.log('\n— admin delete');
+  const beforeDelete = await call('/api/items?limit=1');
+  const targetId = beforeDelete.body?.items?.[0]?.id as string;
+  const del = await call(`/api/items/${targetId}`, { ...auth(adminToken), method: 'DELETE' });
+  check('admin can delete an item', del.status === 200, `status ${del.status}`);
+  const gone = await call(`/api/items/${targetId}`);
+  check('deleted item is gone', gone.status === 404, `status ${gone.status}`);
+  const afterDelete = await call('/api/items?limit=1');
+  check(
+    'item count drops by one',
+    afterDelete.body?.total === beforeDelete.body?.total - 1,
+    `${beforeDelete.body?.total} -> ${afterDelete.body?.total}`,
+  );
+  const nonAdminDelete = await call(`/api/items/${afterDelete.body?.items?.[0]?.id}`, {
+    ...auth(token2), method: 'DELETE',
+  });
+  check('non-owner cannot delete someone else\'s item', nonAdminDelete.status === 403, `status ${nonAdminDelete.status}`);
+
   const csv = await call('/api/admin/export.csv', auth(adminToken));
   check('CSV export works', csv.status === 200 && String(csv.body).startsWith('id,type,status'), `status ${csv.status}`);
 
