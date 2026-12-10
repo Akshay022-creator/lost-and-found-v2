@@ -56,7 +56,17 @@ export const itemInputSchema = z.object({
   contactEmail: z.string().trim().toLowerCase().email('Invalid email'),
   contactPhone: phoneSchema.optional(),
   isUrgent: z.boolean().default(false),
-  photoUrls: z.array(z.string().url()).max(3).default([]),
+  photoUrls: z
+    .array(
+      z
+        .string()
+        .url()
+        // Only http(s): a data: or javascript: URI here would be stored and
+        // rendered back to every visitor.
+        .refine((u) => /^https?:\/\//i.test(u), 'Photo links must be http or https'),
+    )
+    .max(3)
+    .default([]),
 });
 
 export const itemSchema = itemInputSchema.extend({
