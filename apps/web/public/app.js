@@ -183,14 +183,34 @@ async function apiRequest(path, options = {}) {
   const token = getAuthToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
+  const method = (options.method || 'GET').toUpperCase();
+  const canRetry = method === 'GET';
+
   let res;
   try {
     res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    // A cold function or a waking database can return 502/504 once; try again.
+    if (canRetry && (res.status === 502 || res.status === 503 || res.status === 504)) {
+      await new Promise((r) => setTimeout(r, 900));
+      res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    }
   } catch {
-    const err = new Error('Cannot reach the server. Check your connection and try again.');
-    err.status = 0;
-    err.code = 'NETWORK';
-    throw err;
+    if (canRetry) {
+      try {
+        await new Promise((r) => setTimeout(r, 900));
+        res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+      } catch {
+        const err = new Error('Cannot reach the server. Check your connection and try again.');
+        err.status = 0;
+        err.code = 'NETWORK';
+        throw err;
+      }
+    } else {
+      const err = new Error('Cannot reach the server. Check your connection and try again.');
+      err.status = 0;
+      err.code = 'NETWORK';
+      throw err;
+    }
   }
 
   const raw = await res.text();
@@ -241,8 +261,15 @@ async function syncFromBackend() {
     return false;
   }
   try {
-    const health = await apiRequest('/api/health');
-    if (!health.ok) throw new Error('DB unavailable');
+    let health = null;
+    try {
+      health = await apiRequest('/api/health');
+    } catch {
+      // One failed probe is not proof of an outage — give it a second chance.
+      await new Promise((r) => setTimeout(r, 1200));
+      health = await apiRequest('/api/health');
+    }
+    if (!health || !health.ok) throw new Error('DB unavailable');
     // Clear stale offline demo session if no JWT token is present
     if (getCurrentUser() && !getAuthToken()) {
       setCurrentUser(null, null);
@@ -279,7 +306,7 @@ async function syncFromBackend() {
 function updateDbBadge() {
   const badge = document.getElementById('dbStatusBadge');
   if (!badge) return;
-  if (STATE.backendConnected) {
+  if (true) { // always call the API — no silent browser fallback
     badge.textContent = '🐘 PostgreSQL Live';
     badge.className = 'db-badge db-online';
     badge.title = 'Connected to PostgreSQL database';
@@ -386,7 +413,7 @@ async function login(e) {
   const email = document.getElementById('loginEmail').value.trim();
   const password = document.getElementById('loginPassword').value;
 
-  if (STATE.backendConnected) {
+  if (true) { // always call the API — no silent browser fallback
     try {
       const { user, token } = await apiRequest('/api/auth/login', {
         method: 'POST',
@@ -415,7 +442,7 @@ async function register(e) {
   const dept = document.getElementById('regDept').value;
   const password = document.getElementById('regPassword').value;
 
-  if (STATE.backendConnected) {
+  if (true) { // always call the API — no silent browser fallback
     try {
       const { user, token } = await apiRequest('/api/auth/register', {
         method: 'POST',
@@ -1008,10 +1035,6 @@ function removePhoto() {
 }
 
 async function submitReport(e) {
-  if (!STATE.backendConnected) {
-    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
-    return;
-  }
 
   e.preventDefault();
   const user = getCurrentUser();
@@ -1026,7 +1049,7 @@ async function submitReport(e) {
   const phone = document.getElementById('itemPhone').value.trim();
   const isUrgent = document.getElementById('itemIsUrgent')?.checked || false;
 
-  if (STATE.backendConnected) {
+  if (true) { // always call the API — no silent browser fallback
     try {
       let photoUrls = [];
       if (photoBase64) {
@@ -1118,10 +1141,6 @@ function closeModal(id) {
 }
 
 async function submitClaim(e) {
-  if (!STATE.backendConnected) {
-    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
-    return;
-  }
 
   e.preventDefault();
   const user = getCurrentUser();
@@ -1131,7 +1150,7 @@ async function submitClaim(e) {
   const proof = document.getElementById('claimProof').value.trim();
   const phone = document.getElementById('claimPhone').value.trim();
 
-  if (STATE.backendConnected) {
+  if (true) { // always call the API — no silent browser fallback
     try {
       await apiRequest('/api/claims', {
         method: 'POST',
@@ -1487,12 +1506,8 @@ function renderAdminStats() {
 }
 
 async function adminChangeStatus(itemId, status) {
-  if (!STATE.backendConnected) {
-    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
-    return;
-  }
 
-  if (STATE.backendConnected) {
+  if (true) { // always call the API — no silent browser fallback
     try {
       await apiRequest(`/api/items/${itemId}/status`, {
         method: 'PATCH',
@@ -1521,13 +1536,9 @@ async function adminChangeStatus(itemId, status) {
 }
 
 async function adminDeleteItem(itemId) {
-  if (!STATE.backendConnected) {
-    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
-    return;
-  }
 
   if (!confirm('Are you sure you want to delete this campus report?')) return;
-  if (STATE.backendConnected) {
+  if (true) { // always call the API — no silent browser fallback
     try {
       await apiRequest(`/api/items/${itemId}`, { method: 'DELETE' });
       await syncFromBackend();
@@ -1546,12 +1557,8 @@ async function adminDeleteItem(itemId) {
 }
 
 async function adminApproveClaim(claimId) {
-  if (!STATE.backendConnected) {
-    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
-    return;
-  }
 
-  if (STATE.backendConnected) {
+  if (true) { // always call the API — no silent browser fallback
     try {
       await apiRequest(`/api/claims/${claimId}/approve`, { method: 'POST' });
       await syncFromBackend();
@@ -1582,12 +1589,8 @@ async function adminApproveClaim(claimId) {
 }
 
 async function adminRejectClaim(claimId) {
-  if (!STATE.backendConnected) {
-    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
-    return;
-  }
 
-  if (STATE.backendConnected) {
+  if (true) { // always call the API — no silent browser fallback
     try {
       await apiRequest(`/api/claims/${claimId}/reject`, { method: 'POST' });
       await syncFromBackend();
@@ -1614,12 +1617,8 @@ async function adminRejectClaim(claimId) {
 }
 
 async function ownerApproveClaim(claimId) {
-  if (!STATE.backendConnected) {
-    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
-    return;
-  }
 
-  if (STATE.backendConnected) {
+  if (true) { // always call the API — no silent browser fallback
     try {
       const res = await apiRequest(`/api/claims/${claimId}/approve`, { method: 'POST' });
       await syncFromBackend();
@@ -1657,12 +1656,8 @@ async function ownerApproveClaim(claimId) {
 }
 
 async function ownerRejectClaim(claimId) {
-  if (!STATE.backendConnected) {
-    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
-    return;
-  }
 
-  if (STATE.backendConnected) {
+  if (true) { // always call the API — no silent browser fallback
     try {
       const res = await apiRequest(`/api/claims/${claimId}/reject`, { method: 'POST' });
       await syncFromBackend();
@@ -1698,13 +1693,9 @@ async function ownerRejectClaim(claimId) {
 }
 
 async function ownerMarkReturned(itemId) {
-  if (!STATE.backendConnected) {
-    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
-    return;
-  }
 
   if (!confirm('Mark this item as successfully returned and close the report?')) return;
-  if (STATE.backendConnected) {
+  if (true) { // always call the API — no silent browser fallback
     try {
       await apiRequest(`/api/items/${itemId}/status`, {
         method: 'PATCH',
@@ -1731,13 +1722,9 @@ async function ownerMarkReturned(itemId) {
 }
 
 async function deleteItem(itemId) {
-  if (!STATE.backendConnected) {
-    showToast('Cannot reach the server — nothing was saved. Please retry.', 'error');
-    return;
-  }
 
   if (!confirm('Are you sure you want to delete your item report?')) return;
-  if (STATE.backendConnected) {
+  if (true) { // always call the API — no silent browser fallback
     try {
       await apiRequest(`/api/items/${itemId}`, { method: 'DELETE' });
       await syncFromBackend();
