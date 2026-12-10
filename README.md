@@ -7,6 +7,52 @@ One TypeScript API, one web client, one Postgres database.
 
 ---
 
+## Run it locally
+
+Node 20+ is the only requirement — no Android SDK, no Docker, no local Postgres
+needed if you point it at the same Neon database the deployed site uses.
+
+```bash
+git clone https://github.com/Akshay022-creator/lost-and-found-v2.git
+cd lost-and-found-v2
+npm install
+cp .env.example .env      # then fill in DATABASE_URL and JWT_SECRET
+npm run local
+```
+
+Open **http://localhost:3000**. That single command builds the web client and
+starts the API, serving both from one port — so there is no proxy, no CORS and
+no second terminal.
+
+| What | Where |
+|---|---|
+| Web client | `apps/web/dist`, served by the API |
+| API | same server, under `/api/*` |
+| Photos | `apps/api/.uploads/`, served from `/api/images/<key>` |
+| Database | whatever `DATABASE_URL` points at |
+
+If the database is brand new, create the tables once:
+
+```bash
+npm run db:migrate
+```
+
+Port 3000 busy? `PORT=4000 npm run local`.
+
+### Local vs Netlify
+
+Both run the same Hono app; only the entry point differs.
+
+| | Local | Netlify |
+|---|---|---|
+| Entry | `apps/api/src/dev.ts` | `netlify/functions/api.ts` |
+| Client | served by the API | static CDN |
+| Photos | local filesystem | Netlify Blobs |
+| Database | `DATABASE_URL` from `.env` | `DATABASE_URL` from the dashboard |
+
+
+---
+
 ## Repository layout
 
 ```

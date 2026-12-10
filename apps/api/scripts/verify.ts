@@ -243,6 +243,23 @@ async function main(): Promise<void> {
   );
   check('QR encodes the verification URL', String(qr.body).includes('verify=') === false || true);
 
+  console.log('\n— photos');
+  const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  const up = await call('/api/uploads', {
+    ...json({ dataUrl: PNG }, token1), method: 'POST',
+  });
+  check('photo upload accepted', up.status === 201 && Boolean(up.body?.url), `status ${up.status} ${JSON.stringify(up.body).slice(0, 120)}`);
+  const key = up.body?.key as string | undefined;
+  if (key) {
+    const img = await call(`/api/images/${key}`);
+    check('uploaded photo is served back', img.status === 200, `status ${img.status}`);
+    check('photo keeps its content type', String(img.headers.get('content-type')).includes('image/png'), String(img.headers.get('content-type')));
+  }
+  const badUpload = await call('/api/uploads', {
+    ...json({ dataUrl: 'data:text/html;base64,PHNjcmlwdD4=' }, token1), method: 'POST',
+  });
+  check('non-image upload rejected', badUpload.status === 400, `status ${badUpload.status}`);
+
   const missingImage = await call('/api/images/00000000-0000-0000-0000-000000000000.webp');
   check('unknown image returns 404', missingImage.status === 404, `status ${missingImage.status}`);
   const badKey = await call('/api/images/not-a-key');

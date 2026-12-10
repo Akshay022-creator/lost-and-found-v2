@@ -11,3 +11,6 @@ apps/android/android/
 apps/android/ios/
 apps/android/.expo/
 .netlify/
+
+# local photo storage
+apps/api/.uploads/
