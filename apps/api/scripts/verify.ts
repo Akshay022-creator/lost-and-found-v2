@@ -30,6 +30,15 @@ function check(name: string, condition: boolean, detail = ''): void {
 
 async function main(): Promise<void> {
   const binDir = resolve(here, '../../../node_modules/@embedded-postgres/linux-x64/native/bin');
+
+  if (!existsSync(binDir)) {
+    console.error(
+      '\n  This harness needs local Postgres binaries, which only ship for Linux x64.\n' +
+      '  Install them first:  npm install --no-save @embedded-postgres/linux-x64\n' +
+      '  It is intentionally not a dependency, so it never blocks a normal install.\n',
+    );
+    process.exit(0);
+  }
   const dataDir = '/scratch/work/pgdata';
   const port = 5433;
 
