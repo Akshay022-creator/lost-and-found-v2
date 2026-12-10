@@ -162,17 +162,76 @@ function getAuthToken() {
   return localStorage.getItem(KEYS.token) || '';
 }
 
+function defaultMessageFor(status) {
+  if (status === 400) return 'Please check the details you entered.';
+  if (status === 401) return 'Please sign in again.';
+  if (status === 403) return 'You do not have access to that.';
+  if (status === 404) return 'That item no longer exists.';
+  if (status === 409) return 'That already exists.';
+  if (status === 429) return 'Too many attempts. Please wait a few minutes and try again.';
+  if (status >= 500) return 'The server had a problem. Please try again.';
+  return `Request failed (${status}).`;
+}
+
+/**
+ * One place that turns every possible response into an Error carrying a
+ * human message. The API answers with { error: { code, message, fields } },
+ * so reading `data.error` directly produced "[object Object]" in the UI.
+ */
 async function apiRequest(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
   const token = getAuthToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  } catch {
+    const err = new Error('Cannot reach the server. Check your connection and try again.');
+    err.status = 0;
+    err.code = 'NETWORK';
+    throw err;
   }
+
+  const raw = await res.text();
+  let data = {};
+  if (raw) {
+    try { data = JSON.parse(raw); } catch { data = {}; }
+  }
+
+  if (!res.ok) {
+    const payload = data && data.error !== undefined ? data.error : data;
+    const isObject = payload && typeof payload === 'object';
+
+    const message =
+      (isObject && typeof payload.message === 'string' && payload.message) ||
+      (typeof payload === 'string' && payload) ||
+      defaultMessageFor(res.status);
+
+    const err = new Error(message);
+    err.status = res.status;
+    err.code = isObject ? payload.code || null : null;
+    err.fields = isObject ? payload.fields || null : null;
+
+    // A rejected token is useless: drop it so the next load starts clean
+    // instead of pretending to be signed in.
+    if (res.status === 401 && getAuthToken()) setCurrentUser(null, null);
+
+    throw err;
+  }
+
   return data;
+}
+
+/** First field-level validation message, if the API sent any. */
+function firstFieldMessage(err) {
+  if (!err || !err.fields) return null;
+  for (const key of Object.keys(err.fields)) {
+    const list = err.fields[key];
+    if (Array.isArray(list) && list.length) return list[0];
+    if (typeof list === 'string') return list;
+  }
+  return null;
 }
 
 async function syncFromBackend() {
@@ -340,7 +399,7 @@ async function login(e) {
       showPage('home');
       return;
     } catch (err) {
-      showError('loginError', err.message);
+      showError('loginError', firstFieldMessage(err) || err.message);
       return;
     }
   }
@@ -369,7 +428,7 @@ async function register(e) {
       showPage('home');
       return;
     } catch (err) {
-      showError('regError', err.message);
+      showError('regError', firstFieldMessage(err) || err.message);
       return;
     }
   }
@@ -421,7 +480,16 @@ function clearAuthErrors() {
 
 function showError(id, msg) {
   const el = document.getElementById(id);
-  if (el) { el.style.display = ''; el.textContent = msg; }
+  if (!el) return;
+
+  let text = msg;
+  if (text && typeof text === 'object') {
+    text = text.message || (text.error && text.error.message) || '';
+  }
+  if (!text) text = 'Something went wrong. Please try again.';
+
+  el.style.display = '';
+  el.textContent = String(text);
 }
 
 // =============================================

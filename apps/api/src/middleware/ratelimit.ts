@@ -4,7 +4,7 @@ import type { Database } from '@lf/db';
 import { fail } from './errors.js';
 
 const WINDOW_MINUTES = 15;
-const MAX_FAILURES = 5;
+const MAX_FAILURES = 10;
 
 export async function assertLoginAllowed(
   db: Database,
